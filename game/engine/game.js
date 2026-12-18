@@ -876,11 +876,15 @@ export class Game {
     } else S.dry = 0;
     // 2. 먹을 것: 상하기 쉬움 → 바로 먹는 것
     let food = firstNight ? 0 : 1;
+    // 함께 지내는 동물 몫 (노벨이)
+    const pets = S.with.map(x => this.npcs.get(x)).filter(n => n?.먹음);
+    for (const n of pets) { if (!firstNight) { food += n.먹음; text.push(`${n.이름} 몫으로 먹을 것을 조금 덜었다.`); } }
+    const meal = food;
     R.상함.sort((a, b) => a.날 - b.날);
     for (const lot of R.상함) { const t = Math.min(food, lot.양); lot.양 -= t; food -= t; }
     R.상함 = R.상함.filter(x => x.양 > 0.01);
     const t2 = Math.min(food, R.먹을것['']); R.먹을것[''] -= t2; food -= t2;
-    if (!firstNight && food < 1) deltas.push(`먹을 것 −${fmt(1 - food)}일분`);
+    if (!firstNight && food < meal) deltas.push(`먹을 것 −${fmt(meal - food)}일분`);
     if (food > 0.5) {
       S.hungry++;
       if (R.먹을것['익혀야 함'] > 0) text.push('쌀은 있는데 익힐 불도 냄비도 없다. 생쌀 봉지를 바라보다 빈속으로 누웠다.');
@@ -925,15 +929,18 @@ export class Game {
       else if (warm >= 2) why.push(bedding ? '이불 한 장과 외투로는 새벽 냉기를 다 막지 못했다' : '외투 하나로는 냉기를 다 막지 못했다');
       else why.push(bedding ? '덮을 것이 변변찮아 밤새 몸을 웅크렸다' : '덮을 것이 없어 밤새 몸을 웅크렸다');
     }
-    const together = S.with.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
-    if (together) { cold -= 1; why.push(S.with.length ? `${S.with.map(x => this.npcs.get(x).이름).join(', ')}와 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
+    // 사람과 함께 자면 덜 춥다. 고양이는 마음만 덥힌다
+    const people = S.with.filter(x => !this.npcs.get(x)?.동물);
+    const together = people.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
+    if (together) { cold -= 1; why.push(people.length ? `${people.map(x => this.npcs.get(x).이름).join(', ')}와 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
+    for (const n of pets) why.push(`${n.이름}가 품에 파고들어 밤새 가르릉거렸다`);
     if (where === '대피소' && this.w('대피소.D-06.병') === '유행' && rand(S) < 0.2) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 120 });
     text.push(`${why.join('. ')}.`);
     deltas.push(...this.addState('추위', cold));
     // 5. 회복과 마음
     if (S.st.아픔 > 0 && need <= 0.5 && food <= 0.5 && S.st.추위 <= 1 && rand(S) < 0.35) { text.push('푹 자고 나니 몸이 한결 가볍다.'); deltas.push(...this.addState('아픔', -1)); }
-    if (S.st.스트레스 > 0 && together && food <= 0.5 && rand(S) < 0.35) { text.push('곁에서 들리는 숨소리에 마음이 조금 놓인다.'); deltas.push(...this.addState('스트레스', -1)); }
-    if (!together && S.day >= 3 && rand(S) < 0.2) { text.push('혼자 누워 있으니 잡생각이 꼬리를 문다. 집은 무사할까.'); deltas.push(...this.addState('스트레스', 1)); }
+    if (S.st.스트레스 > 0 && (together || pets.length) && food <= 0.5 && rand(S) < 0.35) { text.push('곁에서 들리는 숨소리에 마음이 조금 놓인다.'); deltas.push(...this.addState('스트레스', -1)); }
+    if (!together && !pets.length && S.day >= 3 && rand(S) < 0.2) { text.push('혼자 누워 있으니 잡생각이 꼬리를 문다. 집은 무사할까.'); deltas.push(...this.addState('스트레스', 1)); }
     // 다음 날
     S.stats.날마다결정.push(S.stats.결정오늘); S.stats.결정오늘 = 0;
     S.day += 1; S.min = DAY_START; S.randToday = 0; S.ui = 'hub';
