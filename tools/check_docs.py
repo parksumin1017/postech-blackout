@@ -14,13 +14,14 @@ bad = []
 
 claude = open('CLAUDE.md', encoding='utf-8').read()
 mapsec = claude[claude.index('## 5. 지도'):claude.index('## 6.')]
-listed = {os.path.normpath(m) for m in re.findall(r'\]\(([^)#]+\.md)\)', mapsec)}
+listed = {os.path.normpath(m.strip('<>')) for m in re.findall(r'\]\(<?([^)#>]+\.md)>?\)', mapsec)}
 for f in glob.glob('문서/**/*.md', recursive=True):
     if os.path.normpath(f) not in listed:
         bad.append(f'지도에 없는 문서: {f}  → CLAUDE.md 3절 조건을 보고, 맞으면 5절 지도에 넣는다')
 
 for f in glob.glob('문서/**/*.md', recursive=True) + ['README.md', 'CLAUDE.md']:
     for link in re.findall(r'\]\(([^)]+)\)', open(f, encoding='utf-8').read()):
+        link = link.strip('<>')
         if re.match(r'[a-z]+:', link):
             continue
         path = link.split('#')[0]

@@ -78,7 +78,7 @@ class BrokenData(unittest.TestCase):
         self.assertCaught('겹치는 id')
 
     def test_tag_on_wrong_resource(self):
-        def f(d): d['물건'][4]['담음'] = {'자원': '먹을것', '양': [1, 2], '표시': ['마셔도됨']}
+        def f(d): d['물건'][4]['담음'] = {'자원': '먹을 것', '양': [1, 2], '표시': ['마셔도 됨']}
         self.edit('items.json', f)
         self.assertCaught('물에만 붙는다')
 
