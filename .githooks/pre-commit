@@ -1,0 +1,2 @@
+#!/bin/sh
+python tools/check_docs.py || { echo "커밋 중단: 문서 검사 실패"; exit 1; }

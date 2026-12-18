@@ -2,7 +2,7 @@
 
 입력:  ref/floorplans/<건물코드>/<층>.json, ref/floorplans/index.json
 출력:  data/campus_rooms.json   (공개 여부 필드는 비워 둔다: 무엇을 드러내고 숨길지는 차후 논의)
-       문서/자료/학교도면.md 는 사람이 쓴다 (이 도구는 표만 만든다)
+       --summary 를 주면 DB를 만들지 않고 범주별 건물 표(마크다운)를 화면에 찍는다
        --unmatched 를 주면 분류되지 않은 이름을 scratch 로 쓴다 (사전 점검용)
 
 원칙
@@ -227,7 +227,25 @@ NAME_NOTES = [
     {'건물코드': 'P132', '목록 이름': '대학원아파트2동', '도면 내용': '9층 도면 제목이 "대학원아파트 3동"'},
 ]
 
+def summary():
+    d = json.load(open(os.path.join(ROOT, 'data', 'campus_rooms.json'), encoding='utf-8'))['방']
+    g = defaultdict(lambda: defaultdict(lambda: defaultdict(set)))
+    for o in d:
+        for l in str(o['층']).split(','):
+            g[o['범주']][o['세부']][o['건물명']].add(l)
+    def fl(v):
+        v = sorted(v, key=lambda x: (not x.startswith('B'), len(x), x))
+        return ','.join(v) if len(v) <= 6 else f'{v[0]}~{v[-1]} 각 층'
+    for c in sorted(g):
+        n = sum(1 for o in d if o['범주'] == c)
+        print(f'\n### {c} ({n}건)\n\n| 세부 | 건물 (층) |\n|---|---|')
+        for sub, bs in sorted(g[c].items()):
+            print(f'| {sub} | ' + '; '.join(f'{b} ({fl(v)})' for b, v in sorted(bs.items())) + ' |')
+
+
 if __name__ == '__main__':
+    if '--summary' in sys.argv:
+        summary(); sys.exit()
     um = None
     if '--unmatched' in sys.argv:
         um = sys.argv[sys.argv.index('--unmatched') + 1]
