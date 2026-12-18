@@ -10,7 +10,7 @@
   - 버린 설정과 옛 문장은 지운다. 이력은 깃에 있다.
   - 예외: 사용자가 검토 중인 사건 묶음의 `판정` 칸과 "(고침)" 표시. 사용자가 무엇이 바뀌었는지 보는 데 쓴다. 묶음이 확정되면 지운다.
 - **과정은 커밋 메시지에 쓴다.** 무엇을 시도했고 무엇이 실패했는지는 문서에 쓰지 않는다. 그 결과로 남은 사실과 결정만 문서에 쓰고, 남은 질문은 README에 쓴다.
-- 커밋 전 검사는 `.githooks/pre-commit`이 돌린다. 새로 받은 저장소에서는 `git config core.hooksPath .githooks`를 한 번 실행한다. 검사를 건너뛰는 커밋(`--no-verify`)은 하지 않는다.
+- 커밋 전 검사는 `.githooks/pre-commit`이 돌린다(문서 검사와 데이터 검사). 새로 받은 저장소에서는 `git config core.hooksPath .githooks`를 한 번 실행한다. 검사를 건너뛰는 커밋(`--no-verify`)은 하지 않는다.
 - `ref/`는 깃에 넣지 않는다. 원자료가 크고, 학교 도면 좌표처럼 비공개인 것이 있다.
 
 ## 2. 무엇을 어디에 쓰나
@@ -94,6 +94,9 @@
 | `data/campus_rooms.json` | 건물·층별 생존 관련 방, 건물 간 연결 | `tools/build_resource_db.py` (`--summary`로 범주별 표) |
 | `ref/floorplans/` | 학교 도면 변환본 (좌표 포함, 깃 밖) | `tools/convert_floorplans.py` |
 | `ref/news/postech_times.jsonl` | 포항공대신문 기사 원문 (깃 밖) | `tools/crawl_times.py` |
+| `data/registry.json` | 등록부: 능력, 자원, 상태, 세계 키, 기억 이름 | 손으로. `tools/check_data.py`가 검사 |
+| `data/items.json`, `traits.json`, `loot_tables.json` | 물건, 성향, 물자표 | 손으로. 내용은 `문서/기획/시작소지품.md`에서 |
+| `data/world_init.json` | 세계 상태 초기값 | 손으로 |
 | `mockup/play.html` | 화면 목업 | 손으로 |
 
 **요청이 오면 여는 곳**
