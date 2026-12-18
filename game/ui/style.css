@@ -1,6 +1,8 @@
-:root { --bg:#101418; --panel:#171d23; --line:#2a333c; --text:#dfe5ea; --dim:#8b97a3; --warm:#e8b86b; --bad:#e07a6b; --good:#7fc79a; }
+:root { --bg:#0e1114; --panel:#14181c; --line:#283038; --text:#e4e0d8; --dim:#8d949b; --warm:#e2b56a; --bad:#de7b6b; --good:#86c79c;
+  --serif:"Nanum Myeongjo","Noto Serif KR","바탕","Batang","AppleMyungjo",serif; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font:16px/1.7 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.9 var(--serif); word-break:keep-all; }
+button { font-family:var(--serif); }
 #app { display:grid; grid-template-columns: 290px 1fr; min-height:100vh; }
 aside { background:var(--panel); border-right:1px solid var(--line); padding:18px 16px; font-size:14px; position:sticky; top:0; height:100vh; overflow:auto; }
 aside h1 { font-size:15px; color:var(--warm); margin:0 0 2px; }
@@ -31,3 +33,31 @@ main { max-width:760px; padding:28px 32px 80px; }
 .tools { margin-top:18px; display:flex; gap:8px; }
 .tools button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:4px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; }
 @media (max-width: 760px) { #app { grid-template-columns:1fr; } aside { position:static; height:auto; border-right:none; border-bottom:1px solid var(--line); } main { padding:18px; } }
+
+/* 이야기 */
+main { max-width:720px; padding:40px 40px 100px; }
+#scene h3 { font-size:21px; font-weight:800; letter-spacing:.02em; }
+#scene p { animation: rise .6s ease both; }
+#scene .deltas, #scene .choices { animation: rise .5s ease both; }
+@keyframes rise { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+.choices button .n { color:var(--warm); margin-right:10px; font-weight:700; }
+#log .entry { font-size:15px; }
+aside { font-family:var(--serif); }
+
+/* 준비 화면 */
+#title { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px 24px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(90,140,120,.18), transparent 60%), var(--bg); }
+#title .box { max-width:560px; width:100%; }
+#title h1 { font-size:46px; font-weight:800; margin:0; letter-spacing:.04em; animation: rise 1.2s ease both; }
+#title .sub { color:var(--dim); margin:10px 0 44px; animation: rise 1.2s .3s ease both; }
+#title .menu { display:flex; flex-direction:column; gap:10px; animation: rise 1s .7s ease both; }
+#title .menu button { text-align:left; background:transparent; color:var(--text); border:1px solid #39434c; border-radius:4px; padding:12px 18px; font-size:17px; cursor:pointer; display:flex; justify-content:space-between; }
+#title .menu button:hover { border-color:var(--warm); color:var(--warm); }
+#title .menu small { color:var(--dim); font-size:14px; }
+#title .help { margin-top:28px; color:#b8bcc0; font-size:15px; border-left:2px solid var(--line); padding-left:16px; }
+#title .help p { margin:0 0 8px; }
+#title .foot { margin-top:40px; color:#5d656c; font-size:13px; }
+#title .intro p { margin:0 0 18px; opacity:0; animation: rise 1s ease forwards; }
+
+[hidden] { display:none !important; }
+html, body { overflow-x:hidden; }

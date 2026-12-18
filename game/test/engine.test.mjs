@@ -40,13 +40,35 @@ test('물은 표시마다 따로 세고, 끓이면 끓여야 함이 마셔도 �
   assert.ok(G.S.res.연료.가스 < 2);
 });
 
-test('밤: 마실 물이 없으면 아픔이 오르고 그 밤 사건에 보인다', () => {
+test('밤: 0일 밤은 줄지 않고, 물 없는 첫 밤은 스트레스, 둘째 밤부터 아픔이 오른다', () => {
   const G = Game.create(D, 5);
   G.S.queue = []; G.S.ui = 'hub'; G.S.min = 22 * 60;
   G.sleep(false);
-  const sc = G.scene();
-  assert.equal(sc.kind, 'result');
-  assert.ok(sc.deltas.includes('아픔 +1'));
+  assert.ok(!G.scene().deltas.some(d => d.startsWith('물 −')));
+  for (const k of Object.keys(G.S.res.물)) G.S.res.물[k] = 0;
+  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60; G.S.st.스트레스 = 0;
+  G.sleep(false);
+  assert.ok(G.scene().deltas.includes('스트레스 +1'));
+  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60;
+  G.sleep(false);
+  assert.ok(G.scene().deltas.includes('아픔 +1'));
+});
+
+test('물은 그릇이 있어야 받는다', () => {
+  const G = Game.create(D, 9);
+  G.S.items = {}; G.S.res.물 = { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 };
+  assert.equal(G.test({ 물자리: '', 이상: 0.5 }), false);
+  G.apply([{ 자원: '물', 표시: '끓여야 함', 용기만큼: 40 }]);
+  assert.equal(G.total('물'), 0);
+  G.apply([{ 얻기: 'pet_bottle' }]);
+  G.apply([{ 자원: '물', 표시: '끓여야 함', 용기만큼: 40 }]);
+  assert.equal(G.total('물'), 1.5);
+});
+
+test('물건은 능력을 주지 않는다', () => {
+  const G = Game.create(D, 10);
+  G.S.abil = []; G.S.items = { toolbox: 1, first_aid_kit: 1, powerbank: 1 };
+  assert.equal(G.abilities().size, 0);
 });
 
 test('여러 번 오는 사건은 끝나는 때를 본 뒤 다시 오지 않는다', () => {

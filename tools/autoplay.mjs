@@ -18,7 +18,7 @@ export function pickCareful(G, sc) {
   const food = G.total('먹을 것', ''), rice = G.total('먹을 것', '익혀야 함');
   const has = (s) => ok.find(x => x.c.label.includes(s));
   if (sc.kind === 'event' || sc.kind === 'result') {
-    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다'];
+    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다', '가장자리', '곧 다시', '두고 간다', '뛰어들어'];
     const good = ok.filter(x => !bad.some(b => x.c.label.includes(b)));
     return (good[Math.floor(Math.random() * good.length)] || ok[0]).i;
   }
@@ -32,7 +32,8 @@ export function pickCareful(G, sc) {
   if (S.st.아픔 >= 1) order.push('해열진통제');
   if (raw >= 1 && drink < 6) order.push('물을 끓인다');
   if (rice >= 1 && food < 2) order.push('쌀을 익힌다');
-  order.push('살핀다');
+  const look = ok.find(x => String(x.c.id || '').startsWith('look.') || (x.c.label.includes('정수기') && G.freeRoom() >= 0.5));
+  if (look) return look.i;
   if (S.st.추위 >= 2) order.push('버너를 켜고');
   if (S.day <= 3) order.push('사람을 모은다');
   for (const s of order) { const x = has(s); if (x) return x.i; }
@@ -48,8 +49,10 @@ export function pickCareful(G, sc) {
   else goal = ['O-pond', 'D-01', 'DM-09', 'M-15'][Math.floor(Math.random() * 4)];
   if (goal === S.place) {
     const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '뒤진다', 'DM-09': '빈 방' }[goal];
-    const x = (rice >= 1 && has('쌀을 익힌다')) || (raw >= 1 && has('물을 끓인다')) || has('냄비') || has(here) || (late ? has('잔다') : null);
-    if (x) return x.i;
+    const stamp = `${S.day}:${S.min}`;
+    let x = (rice >= 1 && has('쌀을 익힌다')) || (raw >= 1 && has('물을 끓인다')) || has('냄비') || has(here) || (late ? has('잔다') : null);
+    if (x && S._tried === `${stamp}:${x.c.label}`) x = null; // 시간이 안 흐르는 같은 행동을 되풀이하지 않는다
+    if (x) { S._tried = `${stamp}:${x.c.label}`; return x.i; }
     if (late && has('잔다')) return has('잔다').i;
     const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건));
     S._goal = others[Math.floor(Math.random() * others.length)];

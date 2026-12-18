@@ -14,16 +14,61 @@ let G;
 /** @type {{title:string, text:string[], deltas:string[]}[]} */
 let history = [];
 
-function start(fresh = false) {
-  const saved = !fresh && localStorage.getItem(SAVE);
-  if (saved) {
-    const o = JSON.parse(saved);
-    if (o.S?.판 === 1) { G = new Game(D, o.S); history = o.history || []; render(); return; }
-  }
-  G = Game.create(D, (Math.random() * 2 ** 31) | 0);
-  history = [];
-  render();
+function loadSave() {
+  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o?.S?.판 === 1 && !o.S.end ? o : null; } catch { return null; }
 }
+function show(/** @type {'title'|'app'} */ which) {
+  $('#title').hidden = which !== 'title';
+  $('#app').hidden = which !== 'app';
+  window.scrollTo({ top: 0 });
+}
+
+/** 준비 화면 */
+function title() {
+  const o = loadSave();
+  const where = o ? `${o.S.day}일차, ${D.places.장소.find((/** @type {any} */ p) => p.id === o.S.place)?.이름 || ''}` : '';
+  $('#title').innerHTML = `<div class="box">
+    <h1>불이 꺼진 겨울</h1>
+    <div class="sub">포항, 1월. 불이 꺼진 캠퍼스에서 봄까지.</div>
+    <div class="menu">
+      ${o ? `<button data-a="cont"><span>이어 하기</span><small>${esc(where)}</small></button>` : ''}
+      <button data-a="new"><span>새로 시작</span><small>${o ? '지금 판은 지워진다' : ''}</small></button>
+      <button data-a="help"><span>어떻게 하나요</span></button>
+    </div>
+    <div class="help" hidden>
+      <p>선택지를 골라 하루를 보낸다. 장소를 옮기고, 무언가를 하면 시간이 흐른다. 해가 지면 어디서 잘지 고른다.</p>
+      <p>물과 먹을 것은 밤마다 줄어든다. 추위, 아픔, 스트레스는 수가 클수록 나쁘다. 아픔이 끝까지 차면 죽는다.</p>
+      <p>무엇이 쓸모 있는지는 게임이 먼저 알려 주지 않는다. 아는 만큼 산다.</p>
+      <p>숫자 키(1~9)로도 고를 수 있다. 저장은 이 브라우저에 저절로 된다.</p>
+    </div>
+    <div class="foot">시제품</div></div>`;
+  $('#title').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const a = /** @type {HTMLElement} */ (b).dataset.a;
+    if (a === 'help') { const h = /** @type {HTMLElement} */ ($('#title .help')); h.hidden = !h.hidden; return; }
+    if (a === 'cont' && o) { G = new Game(D, o.S); history = o.history || []; show('app'); render(); return; }
+    if (a === 'new') { if (o && !confirm('지금 판을 지우고 새로 시작할까요?')) return; localStorage.removeItem(SAVE); intro(); }
+  }));
+  show('title');
+}
+
+/** 시작 소개 */
+function intro() {
+  const paras = [
+    '포스텍 학부 2학년. 겨울방학이지만 연구참여 때문에 기숙사 9동 4층에 남아 있다. 룸메이트는 짐을 빼고 집에 내려갔다.',
+    '방학의 캠퍼스는 조용하다. 따뜻한 방, 지곡회관 밥, 연구실을 오가는 날들. 이번 겨울도 그렇게 지나갈 줄 알았다.',
+  ];
+  $('#title').innerHTML = `<div class="box intro">${paras.map((p, i) => `<p style="animation-delay:${0.2 + i * 1.4}s">${esc(p)}</p>`).join('')}
+    <div class="menu" style="animation-delay:${0.4 + paras.length * 1.4}s; opacity:0; animation-fill-mode:forwards"><button data-a="go"><span>시작한다</span></button></div></div>`;
+  $('#title').querySelector('button')?.addEventListener('click', () => {
+    G = Game.create(D, (Math.random() * 2 ** 31) | 0);
+    history = [];
+    save();
+    show('app');
+    render();
+  });
+  show('title');
+}
+
 function save() { localStorage.setItem(SAVE, JSON.stringify({ S: G.S, history: history.slice(-30) })); }
 
 /** @param {string} d */
@@ -47,8 +92,8 @@ function side() {
     const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}%`).join(', ')})` : '';
     return `<span>${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
   }).join('');
-  const abil = G.abilities(true);
-  const withs = S.with.map(x => G.npcs.get(x).이름).join(', ');
+  const abil = new Set(S.abil);
+  const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.join(', ')})` : ''}`; }).join(', ');
   const rels = Object.entries(S.rel).filter(([k]) => !S.gone.includes(k)).map(([k, v]) => `<span>${esc(G.npcs.get(k)?.이름 || k)}: ${v}</span>`).join('');
   $('#side').innerHTML = `
     <h1>불이 꺼진 겨울</h1>
@@ -59,7 +104,7 @@ function side() {
     ${row('마셔도 됨', `${fmt(R.물['마셔도 됨'])}L · ${fmt(R.물['마셔도 됨'] / 2)}일분`)}
     ${row('끓여야 함', `${fmt(R.물['끓여야 함'])}L`, R.물['끓여야 함'] === 0)}
     ${row('생활용', `${fmt(R.물.생활용)}L`, R.물.생활용 === 0)}
-    ${row('담을 데', `${fmt(G.capacity())}L 들고 다님 · ${fmt(G.storage())}L 쌓아 둠`, true)}
+    ${row('그릇', `들고 다님 ${fmt(G.capacity())}L · 전부 ${fmt(G.storage())}L`, true)}
     <h2>먹을 것 (하루 1일분)</h2>
     ${row('먹을 수 있음', `${fmt(G.total('먹을 것', ''))}일분`)}
     ${row('익혀야 함', `${fmt(R.먹을것['익혀야 함'])}일분`, R.먹을것['익혀야 함'] === 0)}
@@ -71,8 +116,8 @@ function side() {
     ${abil.size ? `<h2>할 줄 아는 것</h2><div class="tags">${[...abil].map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
     ${withs ? `<h2>함께</h2><div>${esc(withs)}</div>` : ''}
     ${rels ? `<h2>아는 사람</h2><div class="tags">${rels}</div>` : ''}
-    <div class="tools"><button id="restart">새 판</button></div>`;
-  $('#restart').onclick = () => { if (confirm('지금 판을 버리고 새로 시작할까요?')) { localStorage.removeItem(SAVE); start(true); } };
+    <div class="tools"><button id="restart">처음 화면</button></div>`;
+  $('#restart').onclick = () => { save(); title(); };
 }
 
 function render() {
@@ -83,10 +128,11 @@ function render() {
     <h3>${esc(sc.title || '')}</h3>
     ${sc.text.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${sc.deltas.length ? `<div class="deltas">${sc.deltas.map(d => `<span class="${tone(d)}">${esc(d)}</span>`).join('')}</div>` : ''}
-    <div class="choices">${sc.choices.map((c, i) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div>`;
+    <div class="choices" style="animation-delay:${0.15 * sc.text.length}s">${sc.choices.map((c, i) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span><span class="n">${i < 9 ? i + 1 : ''}</span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div>`;
+  $('#scene').querySelectorAll('p').forEach((p, i) => { /** @type {HTMLElement} */ (p).style.animationDelay = `${i * 0.15}s`; });
   $('#scene').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const i = Number(/** @type {HTMLElement} */ (b).dataset.i);
-    if (sc.kind === 'ending') { localStorage.removeItem(SAVE); start(true); return; }
+    if (sc.kind === 'ending') { localStorage.removeItem(SAVE); title(); return; }
     if (sc.kind === 'event' || sc.kind === 'result') history.push({ title: sc.title, text: sc.kind === 'result' ? sc.text : [`→ ${sc.choices[i].label}`], deltas: sc.deltas });
     G.choose(i);
     save();
@@ -95,4 +141,10 @@ function render() {
   }));
 }
 
-start();
+document.addEventListener('keydown', ev => {
+  if ($('#app').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const n = Number(ev.key);
+  if (n >= 1 && n <= 9) /** @type {HTMLButtonElement|undefined} */ ($('#scene').querySelectorAll('.choices button')[n - 1])?.click();
+});
+
+title();
