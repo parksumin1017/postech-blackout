@@ -61,3 +61,16 @@ aside { font-family:var(--serif); }
 
 [hidden] { display:none !important; }
 html, body { overflow-x:hidden; }
+
+/* 지난 일: 접어 두고, 펼치면 상자 안에서 스크롤 */
+#log { margin-bottom:22px; }
+#log details { border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.02); }
+#log summary { cursor:pointer; list-style:none; display:flex; gap:12px; align-items:baseline; padding:8px 14px; color:var(--dim); font-size:14px; }
+#log summary::-webkit-details-marker { display:none; }
+#log summary .lbl { flex:none; color:#a9b4be; }
+#log summary .lbl::before { content:'▸ '; }
+#log details[open] summary .lbl::before { content:'▾ '; }
+#log summary .peek { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+#log .entries { max-height:38vh; overflow-y:auto; padding:4px 14px 6px; border-top:1px solid var(--line); }
+#log .entries .entry:last-child { margin-bottom:6px; }
+#log details[open] summary .peek { display:none; }

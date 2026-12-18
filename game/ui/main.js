@@ -13,6 +13,7 @@ const D = await loadData(async p => (await fetch(`../${p}`)).json());
 let G;
 /** @type {{title:string, text:string[], deltas:string[]}[]} */
 let history = [];
+let logOpen = false;
 
 function loadSave() {
   try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o?.S?.판 === 1 && !o.S.end ? o : null; } catch { return null; }
@@ -69,7 +70,7 @@ function intro() {
   show('title');
 }
 
-function save() { localStorage.setItem(SAVE, JSON.stringify({ S: G.S, history: history.slice(-30) })); }
+function save() { localStorage.setItem(SAVE, JSON.stringify({ S: G.S, history: history.slice(-60) })); }
 
 /** @param {string} d */
 function tone(d) {
@@ -123,7 +124,19 @@ function side() {
 function render() {
   side();
   const sc = G.scene();
-  $('#log').innerHTML = history.slice(-6).map(h => `<div class="entry"><b>${esc(h.title || '')}</b> ${h.text.map(esc).join(' ')} ${h.deltas.length ? `<span class="dim">(${h.deltas.map(esc).join(', ')})</span>` : ''}</div>`).join('');
+  // 지난 일은 접어 둔다. 펼치면 정해진 높이 안에서 스크롤되고, 본문은 늘 같은 자리에 있다
+  const entry = (/** @type {any} */ h) => `<div class="entry"><b>${esc(h.title || '')}</b> ${h.text.map(esc).join(' ')} ${h.deltas.length ? `<span class="dim">(${h.deltas.map(esc).join(', ')})</span>` : ''}</div>`;
+  const last = history[history.length - 1];
+  $('#log').hidden = !history.length;
+  $('#log').innerHTML = history.length ? `<details ${logOpen ? 'open' : ''}>
+    <summary><span class="lbl">지난 일 ${history.length}</span><span class="peek">${esc(last.title || '')}: ${esc(last.text.join(' '))}</span></summary>
+    <div class="entries">${history.map(entry).join('')}</div></details>` : '';
+  const det = /** @type {HTMLDetailsElement|null} */ ($('#log details'));
+  if (det) {
+    const box = /** @type {HTMLElement} */ (det.querySelector('.entries'));
+    box.scrollTop = box.scrollHeight;
+    det.addEventListener('toggle', () => { logOpen = det.open; if (det.open) box.scrollTop = box.scrollHeight; });
+  }
   $('#scene').innerHTML = `
     <h3>${esc(sc.title || '')}</h3>
     ${sc.text.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
@@ -133,7 +146,7 @@ function render() {
   $('#scene').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const i = Number(/** @type {HTMLElement} */ (b).dataset.i);
     if (sc.kind === 'ending') { localStorage.removeItem(SAVE); title(); return; }
-    if (sc.kind === 'event' || sc.kind === 'result') history.push({ title: sc.title, text: sc.kind === 'result' ? sc.text : [`→ ${sc.choices[i].label}`], deltas: sc.deltas });
+    if ((sc.kind === 'event' || sc.kind === 'result') && !(sc.kind === 'event' && sc.choices[i].label === '계속' && !sc.deltas.length)) history.push({ title: sc.title, text: sc.kind === 'result' ? sc.text : [`→ ${sc.choices[i].label}`], deltas: sc.deltas });
     G.choose(i);
     save();
     render();
