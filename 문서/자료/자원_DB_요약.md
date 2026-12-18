@@ -1,6 +1,6 @@
 # 캠퍼스 방 DB 요약 (도면 기준)
 
-2026-12-18 · 데이터: `data/campus_rooms.json` · 만드는 도구: [tools/build_resource_db.py](../../tools/build_resource_db.py) · 근거 읽기: [도면_라벨_발견.md](도면_라벨_발견.md)
+2026-12-18 · 데이터: `data/campus_rooms.json` · 만드는 도구: [tools/build_resource_db.py](../../tools/build_resource_db.py) · 근거 읽기: [학교도면.md](학교도면.md)
 
 ## 이 DB가 무엇인가
 
