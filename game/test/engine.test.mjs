@@ -127,3 +127,14 @@ test('바깥에서 자면 방의 물과 이불을 쓰지 않고, 변기 문장�
   assert.ok(!sc.text.join(' ').includes('이불'));
   assert.ok(sc.text.join(' ').includes('방에 두고 나왔다'));
 });
+
+test('차에서 자면 추위가 오르지 않고, 이불 문장이 나오지 않는다', () => {
+  const G = Game.create(D, 13);
+  G.S.queue = []; G.S.result = null; G.S.ui = 'hub'; G.S.day = 2; G.S.min = 21 * 60; G.S.st.추위 = 1;
+  G.apply([{ 잠자리: '차 안' }]);
+  G.S.min = 22 * 60; G.sleep(false);
+  const sc = G.scene();
+  assert.ok(sc.title.includes('차 안'));
+  assert.ok(G.S.st.추위 <= 1);
+  assert.ok(!sc.text.join(' ').includes('이불'));
+});

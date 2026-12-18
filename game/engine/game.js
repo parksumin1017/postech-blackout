@@ -389,6 +389,8 @@ export class Game {
     if (e.조건 && !e.예약 && !this.test(e.조건)) return [];
     if (e.시간 !== undefined) { this.pass(e.시간); return []; }
     if (e.이동) { S.place = e.이동; return []; }
+    // 오늘 밤 잠자리를 바꾼다(차 안). 그 자리(지금 장소)에서 잘 때만 쓴다
+    if (e.잠자리) { S.sleepIn = { day: S.day, place: S.place, where: e.잠자리 }; return []; }
     // 길 위에서 돌아선다: 걸은 시간은 이미 썼고, 출발한 곳으로 돌아간다
     if (e.되돌아감) { if (S.from) S.place = S.from; return []; }
     if (e.자원) {
@@ -672,6 +674,7 @@ export class Game {
   }
   sleepHint() {
     const S = this.S, pl = this.places.get(S.place);
+    if (S.sleepIn && S.sleepIn.day === S.day && S.sleepIn.place === S.place) return S.sleepIn.where;
     if (pl?.잠자리 === '내 방') return '내 방';
     if (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림') return '대피소';
     return pl?.실내 ? '불 꺼진 건물 안' : '바깥';
@@ -819,7 +822,8 @@ export class Game {
     }
     if (where === '같은 층 사람들') {
       text.push('방학이라 복도에 나와 있는 사람은 몇 되지 않는다. 옆방 4학년 지훈 선배와 눈이 마주쳐 인사를 나눈다. "이거 오래가면 어떡하냐."');
-      deltas.push(...this.relate('jihun', '얼굴만 앎'));
+      text.push('복도 끝 방 세진 선배는 차 키를 만지작거린다. 졸업을 앞두고 기숙사 앞에 차를 세워 뒀다고 한다. 맞은편 방 동기 도윤이는 캠핑 버너를 들어 보이며 웃는다. "나는 이거 있어서 괜찮아."');
+      deltas.push(...this.relate('jihun', '얼굴만 앎'), ...this.relate('sejin', '얼굴만 앎'), ...this.relate('doyun', '얼굴만 앎'));
     }
     for (const x of found.filter(x => x.성향)) {
       const tr = this.traits.get(x.성향);
@@ -918,9 +922,10 @@ export class Game {
     if (firstNight && where === '내 방') why.push('방에는 아직 난방의 온기가 남아 있다');
     if (where === '바깥') { cold = 2; why.push('찬 바람을 그대로 맞으며 밤을 보냈다'); }
     if (where === '대피소') { cold = 0; why.push('대피소는 사람이 많아 공기가 조금 덜 차다'); }
-    if (!firstNight) {
+    if (where === '차 안') { cold = -1; why.push('히터 바람이 밤새 발끝을 데웠다'); if (rand(S) < 0.3) S.queue.push('c03.D3'); }
+    if (!firstNight && where !== '차 안') {
       if (this.w('기온') === '풀림') { cold -= 1; why.push('밤기온이 조금 풀렸다'); }
-      if (this.w('기온') === '영하' && where !== '대피소') why.push(where === '바깥' ? '영하의 밤, 땅에서 올라오는 냉기가 뼛속까지 스민다' : '영하의 밤, 냉기가 벽을 타고 스민다');
+      if (this.w('기온') === '영하' && where !== '대피소' && where !== '차 안') why.push(where === '바깥' ? '영하의 밤, 땅에서 올라오는 냉기가 뼛속까지 스민다' : '영하의 밤, 냉기가 벽을 타고 스민다');
       // 이불처럼 방에 두는 것은 방에서만 덮는다
       const warm = this.warmth(where === '내 방');
       const bedding = where === '내 방' && Object.keys(S.items).some(id => this.stays(id) && this.items.get(id)?.쓰임?.보온성);
@@ -946,7 +951,9 @@ export class Game {
     S.day += 1; S.min = DAY_START; S.randToday = 0; S.ui = 'hub';
     this.newDay();
     const 날 = this.w('날씨');
-    const 아침 = where === '바깥'
+    const 아침 = where === '차 안'
+      ? { 맑음: '김 서린 차창 너머로 하늘이 시리도록 맑다.', 흐림: '김 서린 차창 너머 하늘이 잿빛이다.', 눈: '밤새 내린 눈이 앞유리를 하얗게 덮었다.', 강풍: '바람에 차체가 조금씩 흔들린다.' }
+      : where === '바깥'
       ? { 맑음: '눈을 뜨니 하늘이 시리도록 맑다.', 흐림: '눈을 뜨니 잿빛 하늘이 낮게 내려앉아 있다.', 눈: '밤새 내린 눈이 외투 위에 얇게 쌓여 있다.', 강풍: '바람이 나뭇가지를 거칠게 흔든다.' }
       : where === '대피소'
         ? { 맑음: '높은 창으로 아침 햇빛이 든다.', 흐림: '높은 창 너머 하늘이 잿빛이다.', 눈: '출입문 앞에 밤새 내린 눈이 쌓였다.', 강풍: '바람에 체육관 지붕이 웅웅 운다.' }
