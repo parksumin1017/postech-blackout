@@ -74,6 +74,10 @@ function save() { localStorage.setItem(SAVE, JSON.stringify({ S: G.S, history: h
 
 /** @param {string} d */
 function tone(d) {
+  // 물건과 능력은 좋고 나쁨이 아니라 종류로 칠한다
+  const m = /^([+−])(.+?)(?: \d+)?$/.exec(d);
+  if (m && G.D.registry.능력.some((/** @type {any} */ a) => a.id === m[2])) return 'abil';
+  if (m && [...G.items.values()].some(it => it.이름 === m[2])) return m[1] === '−' ? 'item lost' : 'item';
   if (/^(추위|아픔|스트레스) \+|죽음|−[^0-9]|떠났다|→ (서운함|적의)/.test(d)) return 'bad';
   if (/^(추위|아픔|스트레스) −|^\+|→ (고마워함|같이 버팀|마셔도 됨|먹을 수 있음)|함께 지낸다/.test(d)) return 'good';
   if (/ −/.test(d)) return 'bad';
@@ -91,7 +95,7 @@ function side() {
   const items = Object.entries(S.items).map(([id, n]) => {
     const it = G.items.get(id), inst = S.inst[id];
     const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}%`).join(', ')})` : '';
-    return `<span>${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
+    return `<span class="item">${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
   }).join('');
   const abil = new Set(S.abil);
   const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.join(', ')})` : ''}`; }).join(', ');
@@ -114,7 +118,7 @@ function side() {
     ${row('땔감', `${fmt(R.연료.땔감)}시간`, R.연료.땔감 === 0)}
     ${R.현금 ? `<h2>현금</h2>${row('', `${Math.round(R.현금).toLocaleString('ko-KR')}원`)}` : ''}
     <h2>가진 것</h2><div class="tags">${items || '<span class="dim">아직 모른다</span>'}</div>
-    ${abil.size ? `<h2>할 줄 아는 것</h2><div class="tags">${[...abil].map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
+    ${abil.size ? `<h2>할 줄 아는 것</h2><div class="tags">${[...abil].map(a => `<span class="abil">${esc(a)}</span>`).join('')}</div>` : ''}
     ${withs ? `<h2>함께</h2><div>${esc(withs)}</div>` : ''}
     ${rels ? `<h2>아는 사람</h2><div class="tags">${rels}</div>` : ''}
     <div class="tools"><button id="restart">처음 화면</button></div>`;
