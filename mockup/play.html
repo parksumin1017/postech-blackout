@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>불이 꺼진 겨울 — 화면 시안</title>
+<style>
+  :root { --bg:#111315; --panel:#191c1f; --line:#2a2e33; --text:#d9d6cf; --dim:#8b8f94; --accent:#e0a458; --warn:#d9694f; --ok:#7fae8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font: 16px/1.75 "Noto Serif KR", "Batang", serif; }
+  header { display:flex; gap:24px; align-items:baseline; padding:14px 28px; border-bottom:1px solid var(--line); font-family: system-ui, sans-serif; }
+  header .day { font-size:20px; font-weight:700; color:#fff; }
+  header .time { color:var(--accent); }
+  header .sky { color:var(--dim); font-size:14px; margin-left:auto; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 300px; max-width:1100px; margin:0 auto; }
+  #story { padding:32px 40px 40px; min-height: calc(100vh - 56px); border-right:1px solid var(--line); }
+  #place { font-family: system-ui, sans-serif; font-size:13px; color:var(--dim); letter-spacing:.05em; margin-bottom:10px; }
+  #text p { margin:0 0 14px; }
+  #text .say { color:#fff; }
+  #text .sys { font-family: system-ui, sans-serif; font-size:14px; color:var(--accent); border-left:2px solid var(--accent); padding-left:10px; }
+  #text .msg { font-family: system-ui, sans-serif; font-size:14px; background:#1f2327; border-radius:10px; padding:8px 12px; display:inline-block; }
+  #choices { margin-top:26px; display:flex; flex-direction:column; gap:10px; }
+  button.choice { text-align:left; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:12px 16px; font: inherit; cursor:pointer; display:flex; justify-content:space-between; gap:16px; }
+  button.choice:hover { border-color:var(--accent); }
+  button.choice .cost { font-family: system-ui, sans-serif; font-size:13px; color:var(--dim); white-space:nowrap; }
+  button.choice.end { border-color:#4a3a2a; }
+  aside { padding:24px 20px; font-family: system-ui, sans-serif; font-size:14px; line-height:1.6; }
+  aside h3 { font-size:12px; color:var(--dim); font-weight:600; letter-spacing:.08em; margin:22px 0 8px; }
+  aside h3:first-child { margin-top:0; }
+  .row { display:flex; justify-content:space-between; }
+  .row .v { color:#fff; }
+  .low { color:var(--warn) !important; }
+  .good { color:var(--ok) !important; }
+  .person { margin-bottom:6px; }
+  .person .rel { color:var(--dim); font-size:13px; }
+  .note { color:var(--dim); font-size:13px; }
+  #log { margin-top:36px; padding-top:14px; border-top:1px dashed var(--line); font-family: system-ui, sans-serif; font-size:13px; color:var(--dim); }
+  #log div { margin-bottom:3px; }
+  .fade { animation: f .35s ease; } @keyframes f { from { opacity:0; transform: translateY(4px);} to {opacity:1; transform:none;} }
+  .tag { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-left:6px; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <span class="day" id="hDay"></span>
+  <span class="time" id="hTime"></span>
+  <span class="sky" id="hSky"></span>
+</header>
+<main>
+  <section id="story">
+    <div id="place"></div>
+    <div id="text" class="fade"></div>
+    <div id="choices"></div>
+    <div id="log"></div>
+  </section>
+  <aside id="side"></aside>
+</main>
+
+<script>
+// ---------- 상태 ----------
+const S = {
+  day: 0, t: 19*60+10,           // 분
+  water: 2.5, food: 1.5, rice: 0, butane: 0,
+  battery: 70, powerbank: true, cash: 20000, signal: "약함",
+  cold: 0,                       // 0 괜찮음, 1 쌀쌀, 2 추움
+  people: {}, places: {}, rumors: [], flags: {}, visited: {}, log: [], decisions: 0,
+};
+const SUNSET = 17*60+30, SUNRISE = 7*60+40;
+const PLACES = {
+  dorm:  { name: "기숙사 9동", walk: 0 },
+  shop:  { name: "학생회관 매점", walk: 6 },
+  hall:  { name: "지곡회관", walk: 2 },
+  pond:  { name: "지곡 연못", walk: 3 },
+};
+const hhmm = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`; };
+const fmt = n => (Math.round(n*10)/10).toString();
+function log(s) { S.log.unshift(`${S.day}일차 ${hhmm(S.t)} · ${s}`); }
+function meet(id, name, who) { if (!S.people[id]) S.people[id] = { name, who, rel: "처음 봄", here: true }; }
+function rel(id, r) { S.people[id].rel = r; }
+function know(id) { S.places[id] = true; }
+function rumor(s) { if (!S.rumors.includes(s)) S.rumors.push(s); }
+
+// ---------- 화면 ----------
+function render(scene) {
+  const sc = typeof scene === "function" ? scene() : scene;
+  document.getElementById("hDay").textContent = `${S.day}일차`;
+  const day = S.t >= SUNRISE && S.t < SUNSET;
+  document.getElementById("hTime").textContent = `${hhmm(S.t)} · ` + (day ? `해 지기까지 ${Math.floor((SUNSET - S.t)/60)}시간 ${(SUNSET - S.t)%60}분` : "밤");
+  document.getElementById("hSky").textContent = S.day === 0 ? "1월 셋째 주 · 영하 1도 · 북쪽 하늘이 붉다" : `1월 · ${day ? "영상 4도, 맑음" : "영하 2도"}`;
+  document.getElementById("place").textContent = sc.place || "";
+  const tx = document.getElementById("text");
+  tx.classList.remove("fade"); void tx.offsetWidth; tx.classList.add("fade");
+  tx.innerHTML = sc.text.map(p => typeof p === "string" ? `<p>${p}</p>` : `<p class="${p[0]}">${p[1]}</p>`).join("");
+  const ch = document.getElementById("choices"); ch.innerHTML = "";
+  sc.choices.forEach(c => {
+    if (c.if && !c.if()) return;
+    const b = document.createElement("button");
+    b.className = "choice" + (c.end ? " end" : "");
+    b.innerHTML = `<span>${c.label}</span><span class="cost">${c.cost || ""}</span>`;
+    b.onclick = () => { if (c.decision !== false) S.decisions++; const next = c.go(); render(next); window.scrollTo(0,0); };
+    ch.appendChild(b);
+  });
+  document.getElementById("log").innerHTML = S.log.slice(0, 8).map(l => `<div>${l}</div>`).join("");
+  side();
+}
+
+function side() {
+  const days = S.water / 2;
+  const cl = ["괜찮음", "쌀쌀함", "추움"][S.cold];
+  let h = `<h3>가진 것</h3>
+    <div class="row"><span>물</span><span class="v ${days < 2 ? "low" : ""}">${fmt(S.water)}L · ${fmt(days)}일분</span></div>
+    <div class="row"><span>먹을 것</span><span class="v ${S.food < 1 ? "low" : ""}">${fmt(S.food)}일분</span></div>
+    ${S.rice ? `<div class="row"><span>쌀</span><span class="v">${fmt(S.rice)}일분 <span class="tag">익혀야 함</span></span></div>` : ""}
+    ${S.butane ? `<div class="row"><span>부탄가스</span><span class="v">${S.butane}통</span></div>` : ""}
+    <div class="row"><span>현금</span><span class="v">${S.cash.toLocaleString()}원</span></div>
+    <h3>몸</h3>
+    <div class="row"><span>상태</span><span class="v">괜찮음</span></div>
+    <div class="row"><span>추위</span><span class="v ${S.cold >= 2 ? "low" : ""}">${cl}</span></div>
+    <h3>휴대폰</h3>
+    <div class="row"><span>배터리</span><span class="v ${S.battery < 30 ? "low" : ""}">${S.battery}%</span></div>
+    <div class="row"><span>신호</span><span class="v ${S.signal === "없음" ? "low" : ""}">${S.signal}</span></div>
+    <div class="row"><span>보조배터리</span><span class="v">${S.powerbank ? "1개 (2회분)" : "없음"}</span></div>`;
+  const ps = Object.values(S.people);
+  h += `<h3>아는 사람</h3>` + (ps.length ? ps.map(p => `<div class="person">${p.name} <span class="rel">· ${p.who}</span><br><span class="rel">${p.here ? p.rel : "떠났다"}</span></div>`).join("") : `<div class="note">아직 없음</div>`);
+  if (S.flags.chore) h += `<h3>맡긴 일</h3><div class="note">${S.flags.chore}</div>`;
+  h += `<h3>들은 이야기</h3>` + (S.rumors.length ? S.rumors.map(r => `<div class="note">· ${r}</div>`).join("") : `<div class="note">없음</div>`);
+  h += `<h3>시안 안내</h3><div class="note">실제 게임 화면을 흉내 낸 시안이에요. 0~3일차 일부만 들어 있어요. 숫자는 임시값.</div>`;
+  document.getElementById("side").innerHTML = h;
+}
+
+// ---------- 시간과 밤 ----------
+function spend(min) { S.t += min; }
+function sleep() {
+  // 밤 사이 자동 소비
+  const w = Math.min(S.water, 2), f = Math.min(S.food, 1);
+  S.water -= w; S.food -= f;
+  S.day += 1; S.t = SUNRISE + 10;
+  if (S.food <= 0 && S.rice > 0) {}
+  log(`밤 사이 물 ${fmt(w)}L, 먹을 것 ${fmt(f)}일분을 썼다`);
+}
+
+// ---------- 0일차 ----------
+const s0 = () => ({
+  place: "기숙사 9동 4층, 내 방",
+  text: [
+    "노트북 화면은 켜져 있는데 책상 스탠드가 꺼졌다. 복도 쪽에서 문 여는 소리가 연달아 난다.",
+    "창밖이 이상하게 밝다. 북쪽 하늘이 붉게 번져 있다.",
+    ["sys", "와이파이 연결 끊김. 모바일 데이터: 신호 약함."],
+  ],
+  choices: [
+    { label: "복도로 나가 본다", cost: "20분", go: () => { spend(20); meet("jh", "지훈", "옆방 4학년"); log("복도에서 지훈을 만났다"); return s0hall; } },
+    { label: "휴대폰으로 뉴스를 찾아본다", cost: "배터리 −5%", go: () => { S.battery -= 5; spend(15); log("뉴스를 찾아봤다"); return s0news; } },
+  ],
+});
+const s0hall = () => ({
+  place: "기숙사 9동 4층, 복도",
+  text: [
+    "복도에는 비상등만 초록색으로 켜져 있다. 방학이라 남은 사람이 몇 안 된다.",
+    ["say", "“우리 집도 꺼졌대요. 대구요.” 옆방 지훈이 폰을 흔든다. “엄마가 그러는데 거기도 다 나갔대. 하늘 봤어요? 오로라래.”"],
+    "포항만이 아니다. 몇 시간짜리 정전이 아닐 수도 있다.",
+  ],
+  choices: [{ label: "방으로 돌아간다", cost: "", decision: false, go: () => s0water }],
+});
+const s0news = () => ({
+  place: "기숙사 9동 4층, 내 방",
+  text: [
+    "페이지가 한참 걸려서 열린다. 속보 한 줄.",
+    ["msg", "전국 동시 정전… 한전 “원인 파악 중”, 대규모 태양 활동 관련 가능성"],
+    "전국이다.",
+  ],
+  choices: [{ label: "폰을 내려놓는다", cost: "", decision: false, go: () => s0water }],
+});
+const s0water = () => { S.t = Math.max(S.t, 21*60+40); return {
+  place: "기숙사 9동 4층",
+  text: [
+    ["msg", "[재난문자] 전국적 정전 발생. 불필요한 외출을 자제하고 실내에서 대기하시기 바랍니다."],
+    "세면대 수도를 틀어 본다. 물이 나온다. 아직은.",
+    "받아 둘 그릇이 있나. 빈 페트병 세 개, 휴지통에 비닐을 씌우면 하나 더.",
+  ],
+  choices: [
+    { label: "있는 그릇에 전부 물을 받아 둔다", cost: "30분 · 물 +11.5L", go: () => { S.water += 11.5; spend(30); log("물을 11.5L 받아 뒀다"); return s0night; } },
+    { label: "내일 아침에 생각한다", cost: "", go: () => { S.flags.noFill = true; log("물을 받지 않고 잤다"); return s0night; } },
+  ]};
+};
+const s0night = () => ({
+  place: "기숙사 9동 4층, 내 방",
+  text: [
+    "보일러 돌아가는 소리가 없다. 이불을 하나 더 꺼낸다.",
+    "잠들기 전 마지막으로 본 화면에는 엄마 문자가 와 있다.",
+    ["msg", "엄마: 괜찮니? 여기도 다 꺼졌어. 기숙사에 있어. 연락되면 해"],
+  ],
+  choices: [{ label: "잔다", cost: "밤 사이 물·음식 자동 소비", decision: false, go: () => { sleep(); if (S.flags.noFill) S.water += 3; return d1am; } }],
+});
+
+// ---------- 1일차 ----------
+const d1am = () => ({
+  place: "기숙사 9동 4층",
+  text: [
+    "아침. 방 안이 어제보다 차다. 수도에서 물이 졸졸 나오다 만다. 옥상 물탱크에 남은 것일 거다.",
+    S.flags.noFill ? "급하게 페트병 하나를 채웠다. 3L. 어젯밤에 받아 둘 걸 그랬다." : "어젯밤에 받아 둔 물이 있다.",
+    "오늘 어디로 갈까. 캠퍼스는 좁다. 어디든 십 분이면 간다. 문제는 거기서 무슨 일이 생기느냐다.",
+  ],
+  choices: hub(),
+});
+function hub() {
+  const opts = [];
+  if (!S.visited[`shop${S.day}`] && S.day === 1) opts.push({ label: "학생회관 매점에 가 본다", cost: "걸어서 6분", go: () => { spend(6); S.visited[`shop${S.day}`] = 1; return d1shop; } });
+  if (!S.visited[`hall${S.day}`] && S.day === 1) opts.push({ label: "지곡회관 식당 쪽으로 간다", cost: "걸어서 2분", go: () => { spend(2); S.visited[`hall${S.day}`] = 1; return d1hall; } });
+  if (!S.visited[`pond${S.day}`]) opts.push({ label: "지곡 연못 쪽으로 간다", cost: "걸어서 3분", go: () => { spend(3); S.visited[`pond${S.day}`] = 1; return S.day === 1 ? d1pond : d2pond; } });
+  opts.push({ label: S.t >= 15*60 ? "기숙사로 돌아가 밤을 준비한다" : "방에 있는다", cost: "저녁까지", decision: false, end: true, go: () => { S.t = Math.max(S.t, 17*60+40); return S.day === 1 ? d1night : d2night; } });
+  return opts;
+}
+const back = () => ({ place: "", text: [`${hhmm(S.t)}. 다음은 어디로 갈까.`], choices: hub() });
+
+const d1shop = () => ({
+  place: "학생회관 매점",
+  text: [
+    "매점 앞에 줄이 서른 명쯤 늘어서 있다. 안쪽은 어둡고, 직원이 손전등을 들고 계산한다.",
+    ["say", "“카드 안 됩니다! 현금만요! 한 사람에 두 개씩!”"],
+    "생수 칸은 이미 비었다. 라면과 통조림이 조금 남아 있다.",
+  ],
+  choices: [
+    { label: "줄을 선다", cost: "1시간 · 현금 −12,000원", go: () => { spend(60); S.cash -= 12000; S.food += 1; rumor("지곡회관 식당 아주머니가 남은 재료로 밥을 한다더라"); log("매점에서 라면과 참치캔을 샀다"); return { place: "학생회관 매점", text: ["한 시간 만에 라면 두 개와 참치캔 두 개를 손에 쥔다.", "줄에서 앞사람들이 하는 말이 들린다.", ["say", "“지곡회관 아주머니가 밥 한대. 냉장고 거 상하기 전에.”"]], choices: [{ label: "나간다", decision: false, go: back }] }; } },
+    { label: "줄이 너무 길다. 돌아선다", cost: "", go: () => back },
+  ],
+});
+const d1hall = () => { meet("hr", "하린", "지곡회관 식당 조리원"); return {
+  place: "지곡회관 식당",
+  text: [
+    "식당 주방 문이 열려 있고 김이 난다. 앞치마를 한 사람이 큰 솥 앞에 혼자 서 있다.",
+    ["say", "“학생! 마침 잘 왔다. 냉장고 거 오늘 다 해야 돼, 놔두면 버려. 쌀 씻을 줄 알지?”"],
+    "가스불은 아직 들어온다. 식당 안에는 벌써 냄새를 맡은 사람들이 모이기 시작했다.",
+  ],
+  choices: [
+    { label: "앞치마를 받는다. 돕는다", cost: "2시간", go: () => { spend(120); S.food += 2; S.flags.store = true; rel("hr", "고마워한다"); rumor("지곡회관 창고에 쌀 포대가 남아 있다 (하린)"); log("하린을 도와 점심을 지었다"); return d1hallHelp; } },
+    { label: "밥만 얻어먹고 나온다", cost: "30분", go: () => { spend(30); S.food += 0.3; rel("hr", "얼굴만 안다"); log("지곡회관에서 밥을 얻어먹었다"); return back; } },
+  ]};
+};
+const d1hallHelp = () => ({
+  place: "지곡회관 식당",
+  text: [
+    "예순 명쯤이 밥을 먹고 갔다. 하린이 남은 밥과 반찬을 반찬통에 꾹꾹 눌러 담아 준다.",
+    ["say", "“나는 내일 새벽에 집에 갈 거야. 오천. 차에 기름이 반은 있으니까.” 하린이 목소리를 낮춘다. “창고에 쌀 포대 남은 거 있어. 아무한테나 말하지 마.”"],
+  ],
+  choices: [{ label: "고맙다고 하고 나온다", decision: false, go: back }],
+});
+const d1pond = () => { meet("am", "아마르", "유학생 박사과정"); return {
+  place: "지곡 연못",
+  text: [
+    "연못가 벤치에 캠핑 버너가 놓여 있고, 코펠에서 물이 끓는다. 끓이는 사람은 패딩을 두 겹 입은 외국인 학생이다.",
+    ["say", "“Pond water. 끓이면 괜찮아요… 아마도.” 그가 웃는다. “혹시 폰, 신호 돼요? 내 건 안 돼요. 대사관에 연락해야 해서.”"],
+    "내 폰에는 신호 막대가 하나 떴다 사라졌다 한다.",
+  ],
+  choices: [
+    { label: "폰을 빌려준다", cost: "배터리 −15%", go: () => { S.battery -= 15; spend(25); rel("am", "고마워한다 · 버너가 있다"); log("아마르에게 폰을 빌려줬다. 연결은 안 됐다"); return { place: "지곡 연못", text: ["세 번 걸고, 세 번 다 끊긴다. 아마르가 폰을 돌려주며 고개를 숙인다.", ["say", "“고마워요. 나는 아마르. 내일도 여기서 물 끓여요. 와요.”"]], choices: [{ label: "고개를 끄덕이고 떠난다", decision: false, go: back }] }; } },
+    { label: "배터리가 아까워서 미안하다고 한다", cost: "", go: () => { spend(10); rel("am", "어색하다"); log("아마르의 부탁을 거절했다"); return back; } },
+  ]};
+};
+const d1night = () => { meet("jh", "지훈", "옆방 4학년"); return {
+  place: "기숙사 9동 4층, 복도",
+  text: [
+    "해가 지자 복도가 순식간에 어두워진다. 비상등도 이제 꺼졌다.",
+    ["say", "지훈이 배낭을 메고 문을 두드린다. “나 내일 새벽에 대구 가요. 걸어서. 백 킬로 좀 안 되니까 사흘이면 가겠지.” 잠시 머뭇거린다. “보조배터리 좀… 빌려줄 수 있어요? 갚을 방법은 없지만.”"],
+  ],
+  choices: [
+    { label: "보조배터리를 준다", cost: "보조배터리 잃음", go: () => { S.powerbank = false; rel("jh", "빚졌다고 생각한다"); S.flags.gavePB = true; log("지훈에게 보조배터리를 줬다"); return d1sleep; } },
+    { label: "거절하고, 대신 라면 하나를 쥐여 준다", cost: "먹을 것 −0.3일분", go: () => { S.food -= 0.3; rel("jh", "서운하지만 고마워한다"); log("지훈에게 라면을 줬다"); return d1sleep; } },
+    { label: "거절한다", cost: "", go: () => { rel("jh", "서운해한다"); log("지훈의 부탁을 거절했다"); return d1sleep; } },
+    { label: "나도 같이 간다 (엔딩)", cost: "캠퍼스를 떠남", end: true, go: () => endLeave },
+  ]};
+};
+const d1sleep = () => ({
+  place: "기숙사 9동 4층, 내 방",
+  text: ["손전등을 끄자 방이 완전히 깜깜하다. 숨이 하얗게 보이는 것 같다."],
+  choices: [{ label: "잔다", cost: "밤 사이 자동 소비", decision: false, go: () => { sleep(); S.cold = 1; S.signal = "없음"; if (S.people.jh) S.people.jh.here = false; if (S.people.hr) S.people.hr.here = false; return d2am; } }],
+});
+
+// ---------- 2일차 ----------
+const d2am = () => ({
+  place: "기숙사 9동 4층",
+  text: [
+    "지훈의 방문이 열려 있다. 비었다.",
+    ["sys", "신호 없음. 어제 아침 엄마 문자가 마지막이다."],
+    "수도꼭지를 틀어도 이제 아무것도 안 나온다.",
+    "그리고 몇 시간 만에, 층 화장실이 막혔다. 복도에 남은 여덟 명이 화장실 앞에 모여 있다.",
+    ["say", "“물 내릴 물이 없어요.” “변기 한 번에 물이 몇 리터나 드는데…”"],
+  ],
+  choices: [
+    { label: "내 물로 일단 내린다", cost: "물 −6L", go: () => { S.water -= 6; log("받아 둔 물로 변기를 내렸다"); return d2store; } },
+    { label: "연못물을 길어 와서 쓰자고 한다", cost: "1시간", go: () => { spend(60); S.flags.chore = "화장실 물: 연못에서 길어 오기 · 복도 사람들이 번갈아"; log("연못물을 길어 쓰자고 정했다"); return d2chore; } },
+    { label: "아래층 화장실을 쓴다", cost: "", go: () => { log("아래층 화장실로 내려갔다"); return d2store; } },
+  ],
+});
+const d2chore = () => ({
+  place: "기숙사 9동 4층, 복도",
+  text: [
+    "들통 두 개, 대야 하나. 연못까지 다녀오는 데 걷기는 몇 분이지만, 물 20L를 들고 계단을 오르는 건 다른 문제다.",
+    "복도 사람들과 순서를 정한다.",
+    ["sys", "맡긴 일: 화장실 물 길어 오기 — 이제 매일 자동으로 돌아간다. 사람이 빠지거나 연못이 얼면 그때 알려 준다."],
+  ],
+  choices: [{ label: "좋다", decision: false, go: d2store }],
+});
+const d2store = () => S.flags.store ? ({
+  place: "기숙사 9동 4층, 복도",
+  text: [
+    "하린이 말한 창고가 떠오른다. 쌀 포대. 그 사람은 이제 없다.",
+    "복도 사람들도 먹을 게 떨어져 간다.",
+  ],
+  choices: [
+    { label: "복도 사람들에게 창고 이야기를 한다", cost: "", go: () => { S.flags.told = true; log("창고 이야기를 복도 사람들에게 했다"); return back; } },
+    { label: "혼자 가서 본다", cost: "40분", go: () => { spend(42); S.flags.alone = true; log("혼자 창고에 가 봤다. 잠겨 있었다"); return { place: "지곡회관 뒤 창고", text: ["창고 문은 잠겨 있다. 철문이다. 혼자서는 안 된다.", "돌아오는 길에 누군가 나를 본 것 같다."], choices: [{ label: "돌아간다", decision: false, go: back }] }; } },
+    { label: "말하지 않는다", cost: "", go: () => { log("창고 이야기를 하지 않았다"); return back; } },
+  ],
+}) : back();
+const d2pond = () => S.people.am && S.people.am.rel.startsWith("고마") ? ({
+  place: "지곡 연못",
+  text: [
+    "아마르가 약속대로 연못가에 있다. 버너 옆에 부탄가스 네 통이 줄지어 서 있다.",
+    ["say", "“이게 다예요. 네 통. 물 끓이면… 며칠? 밥 하면… 며칠?” 그가 손가락을 접어 본다."],
+  ],
+  choices: [
+    { label: "마실 물 끓이는 데만 쓰자", cost: "부탄은 물에", go: () => { S.butane = 4; S.flags.butane = "water"; S.water += 4; spend(90); rel("am", "같이 버티는 사이"); log("아마르와 부탄을 물 끓이는 데 쓰기로 했다"); return back; } },
+    { label: "밥 지을 때를 위해 아껴 두자", cost: "부탄은 밥에", go: () => { S.butane = 4; S.flags.butane = "food"; spend(30); rel("am", "같이 버티는 사이"); log("부탄을 밥 지을 때까지 아끼기로 했다"); return back; } },
+  ],
+}) : ({
+  place: "지곡 연못",
+  text: ["연못가에 버너 자국만 남아 있다. 아마르는 보이지 않는다.", "수면 가장자리에 얇은 얼음이 끼었다."],
+  choices: [{ label: "돌아선다", decision: false, go: back }],
+});
+const d2night = () => ({
+  place: "기숙사 9동 4층, 복도",
+  text: [
+    "실내가 꽤 춥다. 복도 끝 방에서 누가 말한다.",
+    ["say", "“다 같이 한 방에서 자요. 사람 온기가 생각보다 커요.”"],
+    "한 방에 모이면 따뜻하다. 대신 내 물과 먹을 것이 다른 사람들 눈앞에 놓인다.",
+  ],
+  choices: [
+    { label: "같이 잔다", cost: "추위 덜함 · 내 물자가 보임", go: () => { S.flags.together = true; log("복도 사람들과 한 방에서 잤다"); return d2sleep; } },
+    { label: "내 방에서 혼자 잔다", cost: "추워짐", go: () => { S.cold = 2; log("혼자 내 방에서 잤다"); return d2sleep; } },
+  ],
+});
+const d2sleep = () => ({
+  place: "",
+  text: ["밤이 길다."],
+  choices: [{ label: "잔다", cost: "밤 사이 자동 소비", decision: false, go: () => { sleep(); return d3am; } }],
+});
+
+// ---------- 3일차: 늦게 오는 결과 ----------
+const d3am = () => {
+  const t = [];
+  if (S.flags.told) {
+    S.rice += 5;
+    t.push("아침부터 지곡회관 쪽이 시끄럽다. 창고 앞에 스무 명쯤 몰려 있다.",
+      "내가 복도 사람들에게 한 말이, 하룻밤 사이에 다른 동까지 퍼졌다.",
+      ["say", "“한 사람에 한 봉지씩!” “우리가 먼저 왔는데!”"],
+      "철문은 누군가 지렛대로 뜯어 놓았다. 큰소리가 오가다 겨우 나눈다. 내 몫은 쌀 3kg.");
+    log("창고에서 쌀 3kg을 받았다");
+  } else if (S.flags.alone) {
+    t.push("지곡회관 창고 철문이 뜯겨 있다. 안은 비었다.", "어제 나를 본 사람이었을까.");
+  } else {
+    t.push("지곡회관 쪽에서 큰소리가 난다. 누군가 창고를 찾아낸 모양이다. 내가 갔을 땐 이미 끝나 있었다.");
+  }
+  if (S.flags.together) t.push("어젯밤 같이 잔 사람 중 하나가 내 생수병을 힐끗 본다.");
+  if (S.rice > 0) t.push(["sys", "쌀은 익혀야 먹는다. 연료가 필요하다."]);
+  return { place: "3일차 아침", text: t, choices: [{ label: "시안은 여기까지. 정리 보기", decision: false, end: true, go: () => endProto }] };
+};
+
+// ---------- 끝 ----------
+const endLeave = () => ({
+  place: "엔딩 · 걸어서 집으로",
+  text: [
+    "새벽 다섯 시, 지훈과 정문을 나선다. 청암로는 차들이 멈춘 채 늘어서 있다.",
+    "대구까지 백 킬로미터 가까이. 이 이야기는 캠퍼스 밖에서 이어진다.",
+    ["sys", "실제 게임에서는 떠나는 것도 엔딩 중 하나로 처리된다."],
+  ],
+  choices: [{ label: "처음부터", decision: false, go: restart }],
+});
+const endProto = () => {
+  const seeds = [];
+  if (S.flags.gavePB) seeds.push("지훈은 보조배터리를 기억한다. 대구에 닿았다면.");
+  if (S.people.am && S.people.am.rel !== "어색하다") seeds.push("아마르와 부탄 네 통 — " + (S.flags.butane === "food" ? "쌀을 익힐 연료가 생겼다" : S.flags.butane === "water" ? "물은 됐지만 쌀을 익힐 연료가 없다" : "아직 정하지 않았다"));
+  if (S.flags.told) seeds.push("창고 소동의 시작이 나라는 걸 아는 사람이 있다.");
+  if (S.flags.together) seeds.push("한 방에서 잔 사람들은 내가 무엇을 가졌는지 안다.");
+  if (S.flags.chore) seeds.push("화장실 물 당번이 돌아가고 있다. 누가 빠지면 사건이 된다.");
+  return {
+    place: "시안 정리",
+    text: [
+      `내린 결정 ${S.decisions}번. 물 마시기나 밥 먹기를 누른 적은 없다 — 밤마다 자동으로 줄었다.`,
+      "아직 돌아오지 않은 결과들:",
+      ...seeds.map(s => ["sys", s]),
+      "실제 게임은 이렇게 하루하루가 이어지고, 위의 씨앗들이 며칠 뒤 사건으로 돌아온다.",
+    ],
+    choices: [{ label: "처음부터 다시", decision: false, go: restart }],
+  };
+};
+function restart() { location.reload(); return s0; }
+
+render(s0);
+</script>
+</body>
+</html>

@@ -1,0 +1,1227 @@
+{
+ "source": "POSTECH Campus Map 2023-06 (공개 안내도). 연결과 시간은 추정.",
+ "image": "ref/campus_map_2023.jpg",
+ "px_per_min": 55,
+ "nodes": [
+  {
+   "id": "M-01",
+   "name": "대학본부",
+   "kind": "building",
+   "x": 390,
+   "y": 593,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-02",
+   "name": "제1공학관",
+   "kind": "building",
+   "x": 441,
+   "y": 560,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-03",
+   "name": "무은재기념관",
+   "kind": "building",
+   "x": 493,
+   "y": 531,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-04",
+   "name": "제2공학관",
+   "kind": "building",
+   "x": 530,
+   "y": 497,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-05",
+   "name": "제4공학관",
+   "kind": "building",
+   "x": 562,
+   "y": 457,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-06",
+   "name": "학생회관",
+   "kind": "building",
+   "x": 533,
+   "y": 408,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-07",
+   "name": "제5공학관",
+   "kind": "building",
+   "x": 464,
+   "y": 426,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-08",
+   "name": "제3공학관",
+   "kind": "building",
+   "x": 430,
+   "y": 455,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-09",
+   "name": "대강당",
+   "kind": "building",
+   "x": 397,
+   "y": 484,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-10",
+   "name": "수리과학관",
+   "kind": "building",
+   "x": 359,
+   "y": 526,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-11",
+   "name": "노벨동산",
+   "kind": "outdoor",
+   "x": 236,
+   "y": 585,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-12",
+   "name": "정보통신연구소",
+   "kind": "building",
+   "x": 265,
+   "y": 497,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-13",
+   "name": "LG연구동",
+   "kind": "building",
+   "x": 326,
+   "y": 415,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-14",
+   "name": "환경공학동",
+   "kind": "building",
+   "x": 392,
+   "y": 339,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-15",
+   "name": "운동장",
+   "kind": "outdoor",
+   "x": 569,
+   "y": 328,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-16",
+   "name": "POSCO 국제관",
+   "kind": "building",
+   "x": 673,
+   "y": 386,
+   "zone": "교사지역"
+  },
+  {
+   "id": "M-17",
+   "name": "설립이사장 동상",
+   "kind": "outdoor",
+   "x": 257,
+   "y": 595,
+   "zone": "교사지역"
+  },
+  {
+   "id": "D-01",
+   "name": "지곡회관",
+   "kind": "building",
+   "x": 909,
+   "y": 455,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-02",
+   "name": "기숙사",
+   "kind": "building",
+   "x": 854,
+   "y": 422,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-03",
+   "name": "기숙대학(RC)",
+   "kind": "building",
+   "x": 923,
+   "y": 342,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-04",
+   "name": "대학원아파트",
+   "kind": "building",
+   "x": 1048,
+   "y": 313,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-05",
+   "name": "교수아파트",
+   "kind": "building",
+   "x": 1282,
+   "y": 411,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-06",
+   "name": "체육관",
+   "kind": "building",
+   "x": 1112,
+   "y": 431,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-07",
+   "name": "포스플렉스",
+   "kind": "building",
+   "x": 1166,
+   "y": 513,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-08",
+   "name": "테니스·풋살장",
+   "kind": "outdoor",
+   "x": 1047,
+   "y": 538,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-09",
+   "name": "연구원숙소(포스빌)",
+   "kind": "building",
+   "x": 1010,
+   "y": 636,
+   "zone": "생활지역"
+  },
+  {
+   "id": "D-10",
+   "name": "통나무집",
+   "kind": "building",
+   "x": 1063,
+   "y": 497,
+   "zone": "생활지역"
+  },
+  {
+   "id": "E-01",
+   "name": "포항가속기연구소",
+   "kind": "building",
+   "x": 1190,
+   "y": 132,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-02",
+   "name": "나노융합기술원",
+   "kind": "building",
+   "x": 1199,
+   "y": 225,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-03",
+   "name": "생명과학관",
+   "kind": "building",
+   "x": 1141,
+   "y": 277,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-05",
+   "name": "기계실험동",
+   "kind": "building",
+   "x": 1203,
+   "y": 281,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-07",
+   "name": "화공실험동",
+   "kind": "building",
+   "x": 1181,
+   "y": 352,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-09",
+   "name": "화학관",
+   "kind": "building",
+   "x": 1112,
+   "y": 348,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "E-10",
+   "name": "POSCO/RIST 연구동",
+   "kind": "building",
+   "x": 1079,
+   "y": 252,
+   "zone": "실험동지역"
+  },
+  {
+   "id": "S-01",
+   "name": "청암학술정보관",
+   "kind": "building",
+   "x": 666,
+   "y": 725,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "S-02",
+   "name": "C5 (체인지업그라운드)",
+   "kind": "building",
+   "x": 530,
+   "y": 625,
+   "zone": "교사지역"
+  },
+  {
+   "id": "S-03",
+   "name": "지곡연구동",
+   "kind": "building",
+   "x": 700,
+   "y": 830,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "S-04",
+   "name": "생명공학연구센터",
+   "kind": "building",
+   "x": 555,
+   "y": 818,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "S-05",
+   "name": "포항금속소재산업진흥원",
+   "kind": "building",
+   "x": 595,
+   "y": 921,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "S-06",
+   "name": "한국로봇융합연구원",
+   "kind": "building",
+   "x": 423,
+   "y": 906,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "S-07",
+   "name": "철강대학원",
+   "kind": "building",
+   "x": 475,
+   "y": 974,
+   "zone": "연구소지역"
+  },
+  {
+   "id": "R-01",
+   "name": "RIST 행정관",
+   "kind": "building",
+   "x": 332,
+   "y": 645,
+   "zone": "RIST"
+  },
+  {
+   "id": "R-02",
+   "name": "RIST 연구1동",
+   "kind": "building",
+   "x": 299,
+   "y": 682,
+   "zone": "RIST"
+  },
+  {
+   "id": "R-03",
+   "name": "RIST 연구2동",
+   "kind": "building",
+   "x": 265,
+   "y": 725,
+   "zone": "RIST"
+  },
+  {
+   "id": "R-04",
+   "name": "RIST 연구3동",
+   "kind": "building",
+   "x": 227,
+   "y": 770,
+   "zone": "RIST"
+  },
+  {
+   "id": "R-05",
+   "name": "RIST 연구4동",
+   "kind": "building",
+   "x": 159,
+   "y": 607,
+   "zone": "RIST"
+  },
+  {
+   "id": "R-06",
+   "name": "RIST 카페테리아",
+   "kind": "building",
+   "x": 96,
+   "y": 702,
+   "zone": "RIST"
+  },
+  {
+   "id": "J-gate",
+   "name": "정문",
+   "kind": "junction",
+   "x": 150,
+   "y": 950,
+   "zone": "길목"
+  },
+  {
+   "id": "J-west-s",
+   "name": "서쪽 외곽도로 남쪽",
+   "kind": "junction",
+   "x": 110,
+   "y": 790,
+   "zone": "길목"
+  },
+  {
+   "id": "J-west-n",
+   "name": "서쪽 외곽도로 북쪽",
+   "kind": "junction",
+   "x": 240,
+   "y": 450,
+   "zone": "길목"
+  },
+  {
+   "id": "J-north",
+   "name": "교사지역 북쪽 도로",
+   "kind": "junction",
+   "x": 470,
+   "y": 330,
+   "zone": "길목"
+  },
+  {
+   "id": "J-hq",
+   "name": "본부 앞",
+   "kind": "junction",
+   "x": 350,
+   "y": 615,
+   "zone": "길목"
+  },
+  {
+   "id": "J-core",
+   "name": "공학관 안마당",
+   "kind": "junction",
+   "x": 465,
+   "y": 500,
+   "zone": "길목"
+  },
+  {
+   "id": "J-mueunjae",
+   "name": "무은재길 동쪽 끝",
+   "kind": "junction",
+   "x": 590,
+   "y": 585,
+   "zone": "길목"
+  },
+  {
+   "id": "J-field-n",
+   "name": "폭풍의언덕 북쪽 가로수길",
+   "kind": "junction",
+   "x": 690,
+   "y": 425,
+   "zone": "길목"
+  },
+  {
+   "id": "J-lawn",
+   "name": "폭풍의언덕",
+   "kind": "outdoor",
+   "x": 700,
+   "y": 510,
+   "zone": "길목"
+  },
+  {
+   "id": "J-field-s",
+   "name": "폭풍의언덕 남쪽 곡선길",
+   "kind": "junction",
+   "x": 700,
+   "y": 610,
+   "zone": "길목"
+  },
+  {
+   "id": "J-lib-5f",
+   "name": "도서관 5층 쪽 길",
+   "kind": "junction",
+   "x": 560,
+   "y": 700,
+   "zone": "길목"
+  },
+  {
+   "id": "J-lib-1f",
+   "name": "도서관 1층 쪽 길",
+   "kind": "junction",
+   "x": 700,
+   "y": 765,
+   "zone": "길목"
+  },
+  {
+   "id": "J-pond",
+   "name": "연못 로터리",
+   "kind": "junction",
+   "x": 860,
+   "y": 475,
+   "zone": "길목"
+  },
+  {
+   "id": "J-dorm-hill",
+   "name": "기숙사 언덕길",
+   "kind": "junction",
+   "x": 975,
+   "y": 385,
+   "zone": "길목"
+  },
+  {
+   "id": "J-east-gate",
+   "name": "동문 앞",
+   "kind": "junction",
+   "x": 990,
+   "y": 610,
+   "zone": "길목"
+  },
+  {
+   "id": "J-accel",
+   "name": "가속기로",
+   "kind": "junction",
+   "x": 1090,
+   "y": 465,
+   "zone": "길목"
+  },
+  {
+   "id": "J-east",
+   "name": "실험동 입구",
+   "kind": "junction",
+   "x": 1120,
+   "y": 300,
+   "zone": "길목"
+  },
+  {
+   "id": "J-blvd-w",
+   "name": "지곡대로 서쪽",
+   "kind": "junction",
+   "x": 520,
+   "y": 905,
+   "zone": "길목"
+  },
+  {
+   "id": "J-blvd-m",
+   "name": "지곡대로 가운데",
+   "kind": "junction",
+   "x": 735,
+   "y": 790,
+   "zone": "길목"
+  },
+  {
+   "id": "J-blvd-e",
+   "name": "지곡대로 동쪽",
+   "kind": "junction",
+   "x": 880,
+   "y": 705,
+   "zone": "길목"
+  },
+  {
+   "id": "X-gate",
+   "name": "정문 밖",
+   "kind": "exit",
+   "x": 130,
+   "y": 1040,
+   "zone": "밖"
+  },
+  {
+   "id": "X-south",
+   "name": "지곡대로 남서쪽 밖",
+   "kind": "exit",
+   "x": 330,
+   "y": 1060,
+   "zone": "밖"
+  },
+  {
+   "id": "X-east",
+   "name": "동문 밖",
+   "kind": "exit",
+   "x": 1050,
+   "y": 700,
+   "zone": "밖"
+  }
+ ],
+ "edges": [
+  {
+   "a": "J-gate",
+   "b": "X-gate",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "정문"
+  },
+  {
+   "a": "J-gate",
+   "b": "J-west-s",
+   "minutes": 3,
+   "exposure": "open",
+   "note": "서쪽 외곽도로"
+  },
+  {
+   "a": "J-west-s",
+   "b": "J-west-n",
+   "minutes": 7,
+   "exposure": "partial",
+   "note": "서쪽 외곽도로 (익양로·영성로 일대)"
+  },
+  {
+   "a": "J-west-n",
+   "b": "J-north",
+   "minutes": 5,
+   "exposure": "partial",
+   "note": "교사지역 북쪽을 도는 길"
+  },
+  {
+   "a": "J-west-s",
+   "b": "R-06",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-west-s",
+   "b": "R-04",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-west-n",
+   "b": "R-05",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-west-n",
+   "b": "M-12",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-west-n",
+   "b": "M-13",
+   "minutes": 2,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-west-n",
+   "b": "J-hq",
+   "minutes": 4,
+   "exposure": "partial",
+   "note": "노벨동산길"
+  },
+  {
+   "a": "R-01",
+   "b": "R-02",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "R-02",
+   "b": "R-03",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "R-03",
+   "b": "R-04",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "R-01",
+   "b": "J-hq",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "R-05",
+   "b": "M-11",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-hq",
+   "b": "M-01",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-hq",
+   "b": "M-17",
+   "minutes": 2,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-hq",
+   "b": "M-11",
+   "minutes": 2,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-hq",
+   "b": "M-10",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-hq",
+   "b": "J-lib-5f",
+   "minutes": 4,
+   "exposure": "partial",
+   "note": "본부길에서 청암로로"
+  },
+  {
+   "a": "J-core",
+   "b": "M-02",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-03",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-04",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-05",
+   "minutes": 2,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-07",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-08",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-09",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-10",
+   "minutes": 2,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-06",
+   "minutes": 2,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "M-13",
+   "minutes": 3,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "J-hq",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-core",
+   "b": "J-mueunjae",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "무은재길"
+  },
+  {
+   "a": "J-north",
+   "b": "M-14",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-north",
+   "b": "M-15",
+   "minutes": 2,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-north",
+   "b": "M-06",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-north",
+   "b": "M-07",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "M-15",
+   "b": "J-field-n",
+   "minutes": 3,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "M-06",
+   "b": "J-field-n",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "M-16",
+   "b": "J-field-n",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "M-05",
+   "b": "J-mueunjae",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-mueunjae",
+   "b": "J-field-s",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-mueunjae",
+   "b": "J-lib-5f",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-field-n",
+   "b": "J-lawn",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "폭풍의언덕 가로지르기"
+  },
+  {
+   "a": "J-lawn",
+   "b": "J-field-s",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "폭풍의언덕 가로지르기"
+  },
+  {
+   "a": "J-field-n",
+   "b": "J-pond",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "가로수길"
+  },
+  {
+   "a": "J-field-s",
+   "b": "J-pond",
+   "minutes": 4,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-field-s",
+   "b": "J-lib-5f",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-field-s",
+   "b": "J-east-gate",
+   "minutes": 5,
+   "exposure": "partial",
+   "note": "폭풍의언덕 남쪽 곡선길"
+  },
+  {
+   "a": "J-pond",
+   "b": "D-01",
+   "minutes": 1,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-pond",
+   "b": "D-02",
+   "minutes": 1,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-pond",
+   "b": "J-dorm-hill",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-pond",
+   "b": "J-east-gate",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "테니스장 옆"
+  },
+  {
+   "a": "J-dorm-hill",
+   "b": "D-02",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-dorm-hill",
+   "b": "D-03",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-dorm-hill",
+   "b": "D-04",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-dorm-hill",
+   "b": "J-accel",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east-gate",
+   "b": "D-08",
+   "minutes": 2,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-east-gate",
+   "b": "D-09",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east-gate",
+   "b": "D-10",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east-gate",
+   "b": "X-east",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "동문"
+  },
+  {
+   "a": "J-east-gate",
+   "b": "J-accel",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "가속기로 아래쪽"
+  },
+  {
+   "a": "J-east-gate",
+   "b": "J-blvd-e",
+   "minutes": 3,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "D-08",
+   "b": "D-10",
+   "minutes": 1,
+   "exposure": "open",
+   "note": ""
+  },
+  {
+   "a": "J-accel",
+   "b": "D-06",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-accel",
+   "b": "D-07",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-accel",
+   "b": "D-10",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-accel",
+   "b": "D-05",
+   "minutes": 4,
+   "exposure": "open",
+   "note": "길 건너편"
+  },
+  {
+   "a": "J-accel",
+   "b": "J-east",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "가속기로"
+  },
+  {
+   "a": "D-06",
+   "b": "D-07",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-03",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-05",
+   "minutes": 2,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-07",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-09",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-10",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "E-02",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-east",
+   "b": "D-04",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "E-02",
+   "b": "E-01",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "가속기연구소는 조금 떨어져 있음"
+  },
+  {
+   "a": "E-03",
+   "b": "E-05",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "E-07",
+   "b": "E-09",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": ""
+  },
+  {
+   "a": "J-lib-5f",
+   "b": "S-01",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": "5층 입구"
+  },
+  {
+   "a": "M-03",
+   "b": "S-02",
+   "minutes": 1,
+   "exposure": "cover",
+   "note": "무은재기념관과 C5는 바로 붙어 있음"
+  },
+  {
+   "a": "S-02",
+   "b": "J-lib-5f",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": "C5에서 도서관 5층 쪽으로"
+  },
+  {
+   "a": "J-lib-1f",
+   "b": "S-01",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": "1층 입구"
+  },
+  {
+   "a": "J-lib-5f",
+   "b": "S-04",
+   "minutes": 2,
+   "exposure": "open",
+   "note": "108계단"
+  },
+  {
+   "a": "J-lib-5f",
+   "b": "J-lib-1f",
+   "minutes": 3,
+   "exposure": "partial",
+   "note": "도서관 옆 비탈길 (추정)"
+  },
+  {
+   "a": "J-lib-1f",
+   "b": "J-blvd-m",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-m",
+   "b": "S-03",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-m",
+   "b": "J-blvd-w",
+   "minutes": 4,
+   "exposure": "open",
+   "note": "지곡대로"
+  },
+  {
+   "a": "J-blvd-m",
+   "b": "J-blvd-e",
+   "minutes": 3,
+   "exposure": "open",
+   "note": "지곡대로"
+  },
+  {
+   "a": "J-blvd-w",
+   "b": "S-04",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-w",
+   "b": "S-05",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-w",
+   "b": "S-06",
+   "minutes": 2,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-w",
+   "b": "S-07",
+   "minutes": 1,
+   "exposure": "partial",
+   "note": ""
+  },
+  {
+   "a": "J-blvd-w",
+   "b": "X-south",
+   "minutes": 4,
+   "exposure": "open",
+   "note": "지곡대로 남서쪽 끝"
+  }
+ ]
+}

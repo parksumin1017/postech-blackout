@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>캠퍼스 연결 그래프</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; display: flex; height: 100vh; background: #15171a; color: #ddd; overflow: hidden; }
+  #wrap { flex: 1; position: relative; cursor: grab; }
+  #wrap.drag { cursor: grabbing; }
+  svg { width: 100%; height: 100%; display: block; }
+  #side { width: 300px; padding: 16px; border-left: 1px solid #2c2f34; overflow-y: auto; font-size: 14px; background: #1b1d21; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 16px 0 6px; color: #aaa; font-weight: normal; }
+  .muted { color: #888; font-size: 12px; line-height: 1.5; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
+  .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .ln { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+  select { font: inherit; width: 100%; margin: 2px 0; background: #25282d; color: #ddd; border: 1px solid #3a3e44; border-radius: 4px; padding: 4px; }
+  label { display: block; margin: 4px 0; font-size: 13px; }
+  ul { padding-left: 16px; margin: 6px 0; }
+  li { margin: 3px 0; font-size: 13px; }
+  .hint { position: absolute; left: 12px; bottom: 10px; color: #666; font-size: 12px; pointer-events: none; }
+  text { pointer-events: none; font-size: 12px; }
+  .lbl { fill: #e8e8e8; paint-order: stroke; stroke: #15171a; stroke-width: 4px; }
+  .jl { fill: #8a8f96; font-size: 11px; }
+  .zone { fill: #fff; opacity: .12; font-weight: bold; }
+  .mins { fill: #cfd3d8; }
+  .node { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="wrap"><svg id="svg"><g id="view"></g></svg><div class="hint">끌어서 이동 · 휠로 확대 · 점을 눌러 선택 · 빈 곳을 눌러 해제</div></div>
+<div id="side">
+  <h1>캠퍼스 연결 그래프</h1>
+  <div class="muted" id="stats"></div>
+  <h2>구역</h2>
+  <div id="zones"></div>
+  <h2>길의 노출 정도</h2>
+  <div class="row"><span class="ln" style="background:#e5484d"></span>탁 트임</div>
+  <div class="row"><span class="ln" style="background:#f0a020"></span>일부 가려짐</div>
+  <div class="row"><span class="ln" style="background:#3e8ed0"></span>건물 안</div>
+  <div class="muted">노출 정도는 길 종류(차도/보도)로 잡은 추정이에요.</div>
+  <h2>표시</h2>
+  <label><input type="checkbox" id="optBg" checked> 배경 지도 (OSM 건물·길)</label>
+  <label><input type="checkbox" id="optMin"> 이동 시간(분) 보이기</label>
+  <label><input type="checkbox" id="optJ"> 갈림길 이름 보이기</label>
+  <label><input type="checkbox" id="optEst"> 추정한 것만 보기 (주황)</label>
+  <h2>선택한 장소</h2>
+  <div id="info" class="muted">점을 누르면 이어진 곳이 나와요.</div>
+  <h2>최단 경로</h2>
+  <select id="from"></select>
+  <select id="to"></select>
+  <div id="route" class="muted"></div>
+  <h2>&nbsp;</h2>
+  <div class="muted">배치는 실제 위치(북쪽이 위)에서 겹침만 살짝 푼 거예요. 위치와 길은 OpenStreetMap 기준 (© OpenStreetMap contributors). 이동 시간은 걷는 거리와 계단 칸 수로 계산한 추정이에요.</div>
+</div>
+<script>/*GRAPH_DATA*/</script>
+<script>
+const G = window.CAMPUS_GRAPH;
+const ZONE = {
+  "교사지역": "#7c6cf0", "기숙사": "#19b5b5", "생활지역": "#2fb67c", "실험동지역": "#e5484d",
+  "연구소지역": "#f0a020", "RIST": "#3e8ed0", "길목": "#6b7078", "밖": "#d14fd1",
+};
+const EXPO = { open: "#e5484d", partial: "#f0a020", cover: "#3e8ed0" };
+const EXPO_KO = { open: "탁 트임", partial: "일부 가려짐", cover: "건물 사이" };
+
+// ---------- 배치: 실제 위치에서 출발해 겹치지 않게 펼침 ----------
+const S = 2.2;   // 미터 → 화면 단위. y는 북쪽이 위가 되게 뒤집는다
+const nodes = G.nodes.map(n => ({ ...n, ox: n.x * S, oy: -n.y * S, px: n.x * S, py: -n.y * S }));
+const N = Object.fromEntries(nodes.map(n => [n.id, n]));
+const edges = G.edges.map((e, i) => ({ ...e, i, s: N[e.a], t: N[e.b] }));
+const adj = {}; nodes.forEach(n => adj[n.id] = []);
+edges.forEach(e => { adj[e.a].push(e); adj[e.b].push(e); });
+const other = (e, id) => e.a === id ? e.t : e.s;
+
+(function relax() {
+  const MIN = 30;                     // 노드 사이 최소 간격 (겹침만 푼다)
+  for (let it = 0; it < 0; it++) {   // 배경 지도와 맞추려고 위치를 옮기지 않는다
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      if (a.kind === "junction" || b.kind === "junction") continue;   // 갈림길은 실제 위치 그대로
+      let dx = b.px - a.px, dy = b.py - a.py, d = Math.hypot(dx, dy) || .01;
+      if (d < MIN) { const f = (MIN - d) / d * .5; a.px -= dx * f; a.py -= dy * f; b.px += dx * f; b.py += dy * f; }
+    }
+    nodes.forEach(n => {               // 실제 위치 쪽으로 당김
+      if (n.kind === "junction") return;
+      n.px += (n.ox - n.px) * .04; n.py += (n.oy - n.py) * .04;
+    });
+  }
+})();
+
+// ---------- 그리기 ----------
+const svg = document.getElementById("svg"), view = document.getElementById("view");
+const NS = "http://www.w3.org/2000/svg";
+const mk = (tag, a, parent) => { const el = document.createElementNS(NS, tag); for (const k in a) el.setAttribute(k, a[k]); (parent || view).appendChild(el); return el; };
+
+let sel = null, routeSet = null, routeEdges = null;
+
+let K = 1;   // 화면 1px이 몇 단위인지. 점과 글자를 화면 크기로 고정하는 데 쓴다
+
+// 간선을 실제 길 모양대로: path(미터)를 화면 좌표로 바꾸고, 방향을 맞춘 뒤 양끝을 노드 위치로 맞춘다
+function edgePoints(e) {
+  let pts = (e.path || []).map(p => [p[0] * S, -p[1] * S]);
+  if (pts.length >= 2) {
+    const d0 = Math.hypot(pts[0][0] - e.s.px, pts[0][1] - e.s.py), d1 = Math.hypot(pts[pts.length - 1][0] - e.s.px, pts[pts.length - 1][1] - e.s.py);
+    if (d1 < d0) pts.reverse();
+    pts = pts.slice(1, -1);
+  } else pts = [];
+  return [[e.s.px, e.s.py], ...pts, [e.t.px, e.t.py]].map(p => p.join(",")).join(" ");
+}
+
+function draw() {
+  view.innerHTML = "";
+  if (document.getElementById("optBg").checked && window.CAMPUS_BG) {
+    const BG = window.CAMPUS_BG;
+    BG.buildings.forEach(b => {
+      const pl = mk("polygon", { points: b.pts.map(p => `${p[0] * S},${-p[1] * S}`).join(" "),
+        fill: "#2a2e35", stroke: "#3b414a", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
+      if (b.name) { const t = mk("title", {}, pl); t.textContent = b.name; }
+    });
+    BG.roads.forEach(r => {
+      const big = !["footway", "steps", "path", "cycleway", "pedestrian", "service"].includes(r.hw);
+      mk("polyline", { points: r.pts.map(p => `${p[0] * S},${-p[1] * S}`).join(" "), fill: "none",
+        stroke: big ? "#4a505a" : "#363b43", "stroke-width": big ? 3 : 1.2, "vector-effect": "non-scaling-stroke",
+        ...(r.hw === "steps" ? { "stroke-dasharray": "2 2" } : {}) });
+    });
+  }
+  const showMin = document.getElementById("optMin").checked;
+  const showJ = document.getElementById("optJ").checked;
+  const onlyEst = document.getElementById("optEst").checked;
+  const EST = "#ff9f1c", isEst = x => (x.estimate || []).length > 0;
+  const focus = routeSet || (sel ? new Set([sel, ...adj[sel].map(e => other(e, sel).id)]) : null);
+
+  // 구역 이름 (배경 글씨)
+  const groups = {};
+  nodes.forEach(n => { if (!["길목", "밖"].includes(n.zone)) (groups[n.zone] ||= []).push(n); });
+  for (const z in groups) {
+    const g = groups[z], cx = g.reduce((s, n) => s + n.px, 0) / g.length, cy = g.reduce((s, n) => s + n.py, 0) / g.length;
+    const t = mk("text", { x: cx, y: cy, class: "zone", "text-anchor": "middle", "font-size": 30 * K }); t.textContent = z;
+  }
+  // 길
+  edges.forEach(e => {
+    const hot = routeEdges ? routeEdges.has(e.i) : (sel && (e.a === sel || e.b === sel));
+    const est = onlyEst && isEst(e);
+    const dim = (focus && !hot) || (onlyEst && !est);
+    mk("polyline", { points: edgePoints(e), fill: "none", stroke: est ? EST : EXPO[e.exposure],
+      "stroke-width": hot || est ? 4 : 1.8, "vector-effect": "non-scaling-stroke", ...(e.steps ? { "stroke-dasharray": "4 3" } : {}), opacity: dim ? .12 : .8, "stroke-linecap": "round" });
+    if ((showMin && !dim) || hot) {
+      const t = mk("text", { x: (e.s.px + e.t.px) / 2, y: (e.s.py + e.t.py) / 2, class: "mins", "text-anchor": "middle", "font-size": 10 * K });
+      t.textContent = e.minutes + "분";
+    }
+  });
+  // 장소: 실제 위치로 옮긴 뒤 화면 크기에 맞춰 크기를 고정
+  nodes.forEach(n => {
+    const est = onlyEst && isEst(n);
+    const dim = (focus && !focus.has(n.id)) || (onlyEst && !est);
+    const g = mk("g", { class: "node", opacity: dim ? .12 : 1, transform: `translate(${n.px} ${n.py}) scale(${K})` });
+    const col = ZONE[n.zone] || "#999", on = n.id === sel;
+    const dash = n.position !== "osm" ? { "stroke-dasharray": "3 2", stroke: "#fff", "stroke-width": 1.5 } : {};
+    if (n.kind === "junction") mk("circle", { r: 2.5, fill: "#8a8f96" }, g);
+    else if (n.kind === "stairs") mk("rect", { x: -6, y: -6, width: 12, height: 12, fill: "#15171a", stroke: col, "stroke-width": 3 }, g);
+    else if (n.kind === "exit") mk("rect", { x: -7, y: -7, width: 14, height: 14, fill: col, transform: "rotate(45)" }, g);
+    else if (n.kind === "outdoor") mk("circle", { r: 6, fill: "#15171a", stroke: col, "stroke-width": 3 }, g);
+    else mk("circle", { r: 6, fill: col, ...dash }, g);
+    if (n.position !== "osm" && n.kind !== "building") mk("circle", { r: 10, fill: "none", ...dash }, g);
+    if (est) mk("circle", { r: n.kind === "junction" ? 7 : 13, fill: "none", stroke: EST, "stroke-width": 3 }, g);
+    if (on) mk("circle", { r: 12, fill: "none", stroke: "#fff", "stroke-width": 2 }, g);
+    const tt = mk("title", {}, g); tt.textContent = `${n.name} (${n.id})`;
+    g.addEventListener("click", ev => { ev.stopPropagation(); select(n.id); });
+    if ((n.kind !== "junction" && !(onlyEst && !est)) || showJ || est || (focus && focus.has(n.id))) {
+      const t = mk("text", { x: 10, y: 4, class: n.kind === "junction" ? "jl" : "lbl" }, g);
+      t.textContent = n.name;
+    }
+  });
+}
+
+function select(id) {
+  sel = id; routeSet = routeEdges = null;
+  const n = N[id];
+  document.getElementById("info").innerHTML =
+    `<b style="color:#fff;font-size:14px">${n.name}</b><br><span>${n.zone} · ${n.id} · ${{osm: "OSM 위치", ll: "OSM 좌표를 손으로 고름", inferred: "OSM 지점, 그 장소인지는 추정", estimated: "위치 추정"}[n.position]}</span>` +
+    ((n.estimate || []).length ? `<br><span style="color:#ff9f1c">추정: ${n.estimate.join(" / ")}</span>` : "") +
+    (n.note ? `<br><span>${n.note}</span>` : "") + `<ul>` +
+    adj[id].slice().sort((a, b) => a.minutes - b.minutes)
+      .map(e => `<li>${other(e, id).name} — ${e.minutes}분 (${e.walk_m}m${e.steps ? ", 계단 " + e.steps + "칸" : ""}) · ${EXPO_KO[e.exposure]}${e.note ? `<br><span class="muted">${e.note}</span>` : ""}${(e.estimate || []).length ? `<br><span style="color:#ff9f1c">추정: ${e.estimate.join(" / ")}</span>` : ""}</li>`).join("") + "</ul>";
+  document.getElementById("route").textContent = "";
+  draw();
+}
+
+function route() {
+  const s = document.getElementById("from").value, t = document.getElementById("to").value;
+  const dist = {}, prev = {}, done = new Set();
+  nodes.forEach(n => dist[n.id] = Infinity); dist[s] = 0;
+  for (;;) {
+    let u = null;
+    for (const k in dist) if (!done.has(k) && (u === null || dist[k] < dist[u])) u = k;
+    if (u === null || dist[u] === Infinity) break;
+    done.add(u);
+    adj[u].forEach(e => { const v = other(e, u).id; if (dist[u] + e.minutes < dist[v]) { dist[v] = dist[u] + e.minutes; prev[v] = [u, e]; } });
+  }
+  sel = null;
+  if (dist[t] === Infinity) { document.getElementById("route").textContent = "이어지지 않아요."; routeSet = routeEdges = null; draw(); return; }
+  const path = [t]; routeEdges = new Set();
+  for (let v = t; v !== s; v = prev[v][0]) { path.unshift(prev[v][0]); routeEdges.add(prev[v][1].i); }
+  routeSet = new Set(path);
+  const open = [...routeEdges].filter(i => edges[i].exposure === "open").reduce((a, i) => a + edges[i].minutes, 0);
+  document.getElementById("route").innerHTML =
+    `<b style="color:#fff">약 ${dist[t]}분</b> (그중 탁 트인 길 ${open}분)<br>` + path.map(p => N[p].name).join(" → ");
+  document.getElementById("info").textContent = "점을 누르면 이어진 곳이 나와요.";
+  draw();
+}
+
+// ---------- 화면 맞춤, 이동, 확대 ----------
+let vb;
+function fit() {
+  const xs = nodes.map(n => n.px), ys = nodes.map(n => n.py), pad = 80;
+  vb = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2 + 120, h: Math.max(...ys) - Math.min(...ys) + pad * 2 };
+  apply();
+}
+function apply() {
+  svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const r = svg.getBoundingClientRect();
+  const k = Math.max(vb.w / r.width, vb.h / r.height);
+  if (Math.abs(k - K) / K > 0.02) { K = k; draw(); }
+}
+const wrap = document.getElementById("wrap");
+let drag = null, moved = false;
+wrap.addEventListener("mousedown", e => { drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y }; moved = false; wrap.classList.add("drag"); });
+window.addEventListener("mousemove", e => {
+  if (!drag) return;
+  const r = svg.getBoundingClientRect(), s = Math.max(vb.w / r.width, vb.h / r.height);
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) moved = true;
+  vb.x = drag.vx - (e.clientX - drag.x) * s; vb.y = drag.vy - (e.clientY - drag.y) * s; apply();
+});
+window.addEventListener("mouseup", () => { drag = null; wrap.classList.remove("drag"); });
+wrap.addEventListener("click", () => { if (!moved && (sel || routeSet)) { sel = null; routeSet = routeEdges = null; document.getElementById("info").textContent = "점을 누르면 이어진 곳이 나와요."; document.getElementById("route").textContent = ""; draw(); } });
+wrap.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), f = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+  const s = Math.max(vb.w / r.width, vb.h / r.height);
+  const ox = (r.width - vb.w / s) / 2, oy = (r.height - vb.h / s) / 2;
+  const mx = vb.x + (e.clientX - r.left - ox) * s, my = vb.y + (e.clientY - r.top - oy) * s;
+  vb.x = mx - (mx - vb.x) * f; vb.y = my - (my - vb.y) * f; vb.w *= f; vb.h *= f; apply();
+}, { passive: false });
+
+// ---------- 패널 ----------
+const count = k => nodes.filter(n => n.kind === k).length;
+document.getElementById("stats").textContent =
+  `건물 ${count("building")} · 야외 ${count("outdoor")} · 갈림길 ${count("junction")} · 출구 ${count("exit")} · 간선 ${edges.length}`;
+document.getElementById("zones").innerHTML = Object.entries(ZONE).map(([z, c]) =>
+  `<div class="row"><span class="sw" style="background:${c}"></span>${z === "밖" ? "캠퍼스 밖 (출구)" : z}</div>`).join("") +
+  `<div class="muted" style="margin-top:6px">● 건물 &nbsp; ○ 야외 장소 &nbsp; ◦ 갈림길 &nbsp; ◆ 출구<br>점선 간선: 계단 &nbsp; 점선 테두리: 위치나 이름이 추정</div>`;
+const sorted = nodes.filter(n => n.kind !== "junction").sort((a, b) => a.name.localeCompare(b.name, "ko"));
+["from", "to"].forEach((id, i) => {
+  const s = document.getElementById(id);
+  sorted.forEach(n => s.add(new Option(n.name, n.id)));
+  s.value = i ? "S-01" : "D-03";
+  s.addEventListener("change", route);
+});
+document.getElementById("optMin").addEventListener("change", draw);
+document.getElementById("optBg").addEventListener("change", draw);
+document.getElementById("optJ").addEventListener("change", draw);
+document.getElementById("optEst").addEventListener("change", draw);
+window.addEventListener("resize", apply);
+fit(); draw();
+</script>
+</body>
+</html>
