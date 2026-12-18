@@ -32,6 +32,8 @@ export function 시각글(min) {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 const fmt = (/** @type {number} */ x) => (Math.round(x * 10) / 10).toString();
+/** 물 칸 하나의 합 @param {Record<string,number>} p */
+const sumPool = (p) => 물표시.reduce((s, k) => s + p[k], 0);
 const sign = (/** @type {number} */ x) => (x >= 0 ? `+${fmt(x)}` : `−${fmt(-x)}`);
 
 export class Game {
@@ -39,6 +41,7 @@ export class Game {
   constructor(D, S) {
     this.D = D;
     this.S = S;
+    S.res.방물 ||= { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }; // 이전 저장
     this.map = makeMap(D.graph);
     this.items = new Map(D.items.물건.map((/** @type {any} */ i) => [i.id, i]));
     this.traits = new Map(D.traits.성향.map((/** @type {any} */ t) => [t.id, t]));
@@ -56,7 +59,7 @@ export class Game {
       day: D.world.시작.일차, min: 19 * 60 + 10,
       place: 'DM-09', home: 'DM-09',
       st: { 추위: 0, 아픔: 0, 스트레스: 0 },
-      res: { 물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 먹을것: { '': 0, '익혀야 함': 0 }, 상함: /** @type {{양:number,날:number}[]} */ ([]), 연료: { 가스: 0, 땔감: 0 }, 전기: 0, 현금: 0 },
+      res: { 물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 방물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 먹을것: { '': 0, '익혀야 함': 0 }, 상함: /** @type {{양:number,날:number}[]} */ ([]), 연료: { 가스: 0, 땔감: 0 }, 전기: 0, 현금: 0 },
       items: /** @type {Record<string,number>} */ ({}),
       inst: /** @type {Record<string,number[]>} */ ({}),
       hidden: /** @type {Record<string,{물건?:string,수?:number,성향?:string}[]>} */ ({}),
@@ -135,7 +138,7 @@ export class Game {
   /** @param {string} r @param {string} [표시] */
   total(r, 표시) {
     const R = this.S.res;
-    if (r === '물') return 표시 ? R.물[표시] : 물표시.reduce((s, k) => s + R.물[k], 0);
+    if (r === '물') return this.pools().reduce((s, p) => s + (표시 ? p[표시] : sumPool(p)), 0);
     if (r === '먹을 것') {
       const 상함 = R.상함.reduce((s, x) => s + x.양, 0);
       if (표시 === '익혀야 함') return R.먹을것['익혀야 함'];
@@ -149,14 +152,17 @@ export class Game {
     return 0;
   }
   /** @param {string} r @param {string|undefined} 표시 @param {number} 양 @returns {number} 실제로 바뀐 양 */
-  addRes(r, 표시, 양) {
+  addRes(r, 표시, 양, all = false) {
     const R = this.S.res;
     const clamp = (/** @type {number} */ have) => Math.max(-have, 양);
     if (r === '물') {
       const k = 표시 || '마셔도 됨';
-      let d = clamp(R.물[k]);
-      if (d > 0) d = Math.max(0, Math.min(d, this.storage() - this.total('물')));
-      R.물[k] += d; return d;
+      if (양 < 0) return -this.take(k, -양);
+      // 들고 가서 받으면 들고 다니는 그릇에, 방에서 받으면(all) 놓아 두는 그릇부터
+      let left = 양;
+      if (all && this.atHome()) { const t = Math.min(left, this.freeHome()); R.방물[k] += t; left -= t; }
+      const t = Math.min(left, this.freeCarry()); R.물[k] += t; left -= t;
+      return 양 - left;
     }
     if (r === '먹을 것') {
       if (표시 === '상하기 쉬움') {
@@ -175,29 +181,68 @@ export class Game {
     if (r === '현금') { const d = clamp(R.현금); R.현금 += d; return d; }
     return 0;
   }
-  /** 들고 다닐 수 있는 그릇의 부피(L) */
+  // 물은 두 곳에 있다: 들고 있는 물(R.물, 마개 있는 그릇)과 방에 둔 물(R.방물, 대야·휴지통처럼 놓아 두는 그릇).
+  // 방에 있을 때만 방에 둔 물을 쓴다.
+  atHome() { return this.S.place === this.S.home; }
+  /** 지금 쓸 수 있는 물 칸들. 방이면 방에 둔 물을 먼저 쓴다 */
+  pools() { const R = this.S.res; return this.atHome() ? [R.방물, R.물] : [R.물]; }
+  /** @param {string} id */
+  stays(id) { return !!this.items.get(id)?.쓰임?.둠; }
+  /** 들고 다니는 그릇의 부피(L) */
   capacity() {
     let c = 0;
-    for (const [id, n] of Object.entries(this.S.items)) { const u = this.items.get(id)?.쓰임; if (u?.용기 && !u.고정) c += u.용기 * n; }
+    for (const [id, n] of Object.entries(this.S.items)) { const u = this.items.get(id)?.쓰임; if (u?.용기 && !this.stays(id)) c += u.용기 * n; }
     if (this.S.with.includes('amar')) c += 4;
     return Math.round(c * 10) / 10;
   }
-  /** 물은 그릇에만 담긴다. 쌓아 둘 수 있는 물 = 가진 그릇 전부(휴지통처럼 두고 쓰는 것까지)의 부피 */
-  storage() {
-    let c = this.capacity();
-    for (const [id, n] of Object.entries(this.S.items)) { const u = this.items.get(id)?.쓰임; if (u?.용기 && u.고정) c += u.용기 * n; }
-    return c;
+  /** 방에 놓아 두는 그릇의 부피(L) */
+  homeCap() {
+    let c = 0;
+    for (const [id, n] of Object.entries(this.S.items)) { const u = this.items.get(id)?.쓰임; if (u?.용기 && this.stays(id)) c += u.용기 * n; }
+    return Math.round(c * 10) / 10;
   }
-  /** 지금 더 담을 수 있는 물. 들고 가서 받을 때는 들고 다니는 그릇만 쓴다 @param {boolean} [all] */
+  storage() { return this.capacity() + this.homeCap(); }
+  freeCarry() { return Math.max(0, Math.round((this.capacity() - sumPool(this.S.res.물)) * 10) / 10); }
+  freeHome() { return Math.max(0, Math.round((this.homeCap() - sumPool(this.S.res.방물)) * 10) / 10); }
+  /** 지금 더 담을 수 있는 물. all이면 방에 있을 때 놓아 두는 그릇까지 @param {boolean} [all] */
   freeRoom(all = false) {
-    const free = Math.max(0, this.storage() - this.total('물'));
-    return Math.round((all ? free : Math.min(this.capacity(), free)) * 10) / 10;
+    return Math.round((this.freeCarry() + (all && this.atHome() ? this.freeHome() : 0)) * 10) / 10;
   }
-  warmth() {
+  carried() { return sumPool(this.S.res.물); }
+  /** 쓸 수 있는 물에서 꺼낸다 @param {string} k @param {number} L @returns {number} 꺼낸 양 */
+  take(k, L) {
+    let got = 0;
+    for (const p of this.pools()) { const t = Math.min(L - got, p[k]); if (t > 0) { p[k] = Math.round((p[k] - t) * 100) / 100; got += t; } }
+    return got;
+  }
+  /** 같은 그릇 안에서 표시를 바꾼다(끓이기, 정화) @param {string} from @param {string} to @param {number} L */
+  convert(from, to, L) {
+    let done = 0;
+    for (const p of this.pools()) { const t = Math.min(L - done, p[from]); if (t > 0) { p[from] -= t; p[to] += t; done += t; } }
+    return done;
+  }
+  /** 방에 오면 들고 온 물을 놓아 두는 그릇에 옮겨 붓는다 */
+  pourHome() {
+    const R = this.S.res;
+    if (!this.atHome()) return 0;
+    let moved = 0;
+    for (const k of 물표시) { const t = Math.min(R.물[k], this.freeHome()); if (t > 0) { R.물[k] -= t; R.방물[k] += t; moved += t; } }
+    return moved;
+  }
+  /** 방을 나설 때 마실 물 한 병(2L까지)을 챙긴다 */
+  packOut() {
+    const R = this.S.res;
+    const t = Math.min(2 - R.물['마셔도 됨'], R.방물['마셔도 됨'], this.freeCarry());
+    if (t <= 0) return 0;
+    R.방물['마셔도 됨'] -= t; R.물['마셔도 됨'] += t;
+    return t;
+  }
+  /** @param {boolean} [home] 방이면 방에 두는 이불까지 센다 */
+  warmth(home = true) {
     let c = 0;
     for (const [id, n] of Object.entries(this.S.items)) {
       const it = this.items.get(id);
-      if (it?.쓰임?.보온성 && !it.소모) c += it.쓰임.보온성 * n;
+      if (it?.쓰임?.보온성 && !it.소모 && (home || !this.stays(id))) c += it.쓰임.보온성 * n;
     }
     return c;
   }
@@ -208,19 +253,19 @@ export class Game {
     const it = this.items.get(id);
     if (!it) throw new Error(`없는 물건: ${id}`);
     const S = this.S, out = [];
+    const keep = !it.소모 || it.쓰임 || it.제공능력 || it.개체;
+    if (keep) S.items[id] = (S.items[id] || 0) + n;
     if (it.담음) {
       let 양 = 0;
       for (let i = 0; i < n; i++) 양 += rollRange(S, it.담음.양);
       const 표시 = (it.담음.표시 || [])[0];
-      this.addRes(it.담음.자원, 표시, 양);
-      out.push(this.resText(it.담음.자원, 표시, 양));
+      const d = this.addRes(it.담음.자원, 표시, 양);
+      if (d > 0) out.push(this.resText(it.담음.자원, 표시, d));
     }
     if (it.개체) {
       const [k] = Object.keys(it.개체);
       for (let i = 0; i < n; i++) (S.inst[id] ||= []).push(rollRange(S, it.개체[k].처음));
     }
-    const keep = !it.소모 || it.쓰임 || it.제공능력 || it.개체;
-    if (keep) S.items[id] = (S.items[id] || 0) + n;
     if (id !== 'cash') out.unshift(`+${it.이름}${n > 1 ? ` ${n}` : ''}`);
     return out;
   }
@@ -324,6 +369,7 @@ export class Game {
     }
     if (c.횟수) return cmp(S.count[c.횟수] || 0);
     if ('용기' in c) return cmp(this.capacity());
+    if ('짐' in c) return cmp(this.carried());
     if ('물자리' in c) return cmp(this.freeRoom(c.그릇 === '전부'));
     if (c.오늘) return S.last[c.오늘] === S.day;
     if (c.끝남) return S.ended.includes(c.끝남);
@@ -350,7 +396,7 @@ export class Game {
       if (e.용기만큼) 양 = Math.min(e.용기만큼, this.freeRoom(e.그릇 === '전부'));
       if (e.출처) { 양 = Math.min(양, Number(this.w(e.출처)) || 0); this.setW(e.출처, Math.round(((Number(this.w(e.출처)) || 0) - 양) * 10) / 10); }
       if (e.만큼 === '전부') 양 = -this.total(e.자원, e.표시);
-      const d = this.addRes(e.자원, e.표시, 양);
+      const d = this.addRes(e.자원, e.표시, 양, e.그릇 === '전부');
       return Math.abs(d) < 0.05 ? [] : [this.resText(e.자원, e.표시, d)];
     }
     if (e.얻기) return this.gain(e.얻기, rollRange(S, e.수 ?? 1));
@@ -392,8 +438,7 @@ export class Game {
     if (e.끓이기) return this.boil(e.끓이기);
     if (e.물쓰기) return this.useWater(e.물쓰기);
     if (e.정화) {
-      const L = Math.min(e.정화, S.res.물['끓여야 함']);
-      S.res.물['끓여야 함'] -= L; S.res.물['마셔도 됨'] += L;
+      const L = this.convert('끓여야 함', '마셔도 됨', e.정화);
       return L > 0 ? [`물 ${fmt(L)}L: 끓여야 함 → 마셔도 됨`] : [];
     }
     if (e.익히기) return this.cook(e.익히기);
@@ -450,18 +495,18 @@ export class Game {
   useWater(L) {
     const out = [];
     for (const k of ['생활용', '끓여야 함', '마셔도 됨']) {
-      const t = Math.min(L, this.S.res.물[k]);
+      const t = this.take(k, L);
       if (t <= 0) continue;
-      this.S.res.물[k] -= t; L -= t; out.push(`물 −${fmt(t)}L (${k})`);
+      L -= t; out.push(`물 −${fmt(t)}L (${k})`);
     }
     return out;
   }
   /** 끓여야 하는 물을 마셔도 되는 물로 @param {number} max */
   boil(max) {
-    const L = Math.min(max, this.S.res.물['끓여야 함']);
+    const L = Math.min(max, this.total('물', '끓여야 함'));
     if (L <= 0) return [];
     const out = this.burn(Math.round(L / 2 * 0.2 * 10) / 10 || 0.1);
-    this.S.res.물['끓여야 함'] -= L; this.S.res.물['마셔도 됨'] += L;
+    this.convert('끓여야 함', '마셔도 됨', L);
     return [`물 ${fmt(L)}L: 끓여야 함 → 마셔도 됨`, ...out];
   }
   /** 익혀야 하는 먹을 것을 익힌다 @param {number} max */
@@ -610,7 +655,9 @@ export class Game {
   }
   hubActions() {
     const S = this.S;
-    return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임));
+    // 사건을 여는 행동은 그 사건이 더 일어날 수 없으면 숨긴다 (한 번뿐인 사건, 끝난 사건)
+    const dead = (/** @type {any} */ a) => (a.결과 || []).some((/** @type {any} */ r) => r.사건 && !r.조건 && !this.canFire(this.events.get(r.사건)));
+    return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임) && !dead(a));
   }
   hub() {
     const S = this.S, pl = this.places.get(S.place);
@@ -619,6 +666,7 @@ export class Game {
     const canSleep = S.min >= 17 * 60 || S.min < 6 * 60;
     acts.push({ label: '여기서 잔다', enabled: canSleep, hint: canSleep ? this.sleepHint() : '해가 진 뒤에', id: '@sleep' });
     const text = [this.fill(pl?.설명 || '')];
+    if (S.note && S.note.at === `${S.day}:${S.min}`) text.push(...S.note.text);
     for (const sp of pl?.특별 || []) if (this.test(sp.조건)) text.push(this.fill(sp.덧붙임));
     return { kind: 'hub', title: pl?.이름 || S.place, text, deltas: [], choices: acts };
   }
@@ -636,7 +684,8 @@ export class Game {
     const t = this.S.min % 1440;
     if (t >= 17 * 60 + 30 || t < 7 * 60 + 40) m *= 2;
     if (this.S.st.아픔 >= 2) m *= 1.5;
-    if (this.total('물') >= 10) m *= 1.2;
+    const load = this.carried();
+    if (load >= 20) m *= 1.5; else if (load >= 10) m *= 1.2;
     return Math.max(10, Math.ceil(m / 10) * 10);
   }
   /** 선택지에 드는 시간: `시간` 칸, 없으면 맞는 첫 갈래의 `시간` 효과 @param {any} c */
@@ -733,8 +782,12 @@ export class Game {
     if (!r || m === null) return;
     const edgeIds = r.edges.map(e => `${e.a}~${e.b}`).concat(r.edges.map(e => `${e.b}~${e.a}`));
     this.pass(m);
+    const note = [];
+    if (this.atHome()) { this.pourHome(); const t = this.packOut(); if (t > 0) note.push(`나서기 전에 마실 물 ${fmt(t)}L를 물병에 챙겼다.`); }
     S.from = S.place;
     S.place = to;
+    if (this.atHome()) { const t = this.pourHome(); if (t > 0) note.push(`들고 온 물 ${fmt(t)}L를 방의 그릇에 옮겨 부었다.`); }
+    S.note = note.length ? { at: `${S.day}:${S.min}`, text: note } : null;
     this.trigger('통과', { 길: edgeIds });
     this.trigger('머묾');
   }
@@ -782,6 +835,7 @@ export class Game {
   /** 행동 하나가 끝날 때마다: 자정이 넘으면 그 자리에서 잠든다 */
   afterStep() {
     const S = this.S;
+    this.pourHome();
     if (S.end || S.result || S.queue.length || S.ui === 'event') return;
     // `이어짐` 사건(첫날 밤처럼 장면이 이어지는 것)은 그사이 할 일이 없으므로 그 시각까지 시간을 건너뛴다
     const next = S.sched.filter(x => x.day === S.day && this.events.get(x.ev)?.이어짐 && this.canFire(this.events.get(x.ev))).sort((a, b) => a.min - b.min)[0];
@@ -804,9 +858,9 @@ export class Game {
     /** @type {string[]} */
     const drank = [];
     for (const k of 물표시) {
-      const t = Math.min(need, R.물[k]);
+      const t = this.take(k, need);
       if (t <= 0) continue;
-      R.물[k] -= t; need -= t; drank.push(k);
+      need -= t; drank.push(k);
       deltas.push(`물 −${fmt(t)}L (${k})`);
       const risk = k === '끓여야 함' ? 0.3 : k === '생활용' ? 0.1 : 0;
       if (risk && rand(S) < risk) S.sched.push({ ev: 'c03.D1', day: S.day + 1, min: DAY_START + randInt(S, 0, 3) * 60 });
@@ -814,6 +868,7 @@ export class Game {
     if (drank.includes('끓여야 함') || drank.includes('생활용')) text.push('마실 물이 모자라 끓이지 않은 물을 마셨다. 비릿한 맛이 혀에 남는다.');
     if (need > 1.5) {
       S.dry++;
+      if (where !== '내 방' && this.total('물', '마셔도 됨') + R.방물['마셔도 됨'] > 0) text.push('마실 물은 방에 두고 나왔다.');
       text.push(S.dry >= 3 ? '며칠째 물을 제대로 마시지 못했다. 머리가 지끈거리고 손끝이 떨린다.' : S.dry === 2 ? '이틀째 물을 거의 마시지 못했다. 머리가 띵하고 소변 색이 짙다.' : '마실 물이 없다. 입술이 갈라지고, 침을 삼킬 때마다 목이 따끔하다.');
       // 하루는 버틴다. 이틀째부터 몸이 상한다 (방향과 스키마 3-2)
       if (S.dry >= 2) deltas.push(...this.addState('아픔', 1)); else deltas.push(...this.addState('스트레스', 1));
@@ -838,15 +893,20 @@ export class Game {
     if (spoiled > 0) { R.상함 = R.상함.filter(x => x.날 > S.day + 1); text.push('냉장고에서 가져온 음식에서 시큼한 냄새가 난다. 아깝지만 버렸다.'); deltas.push(`먹을 것 −${fmt(spoiled)}일분 (상하기 쉬움)`); }
     // 3. 씻기와 화장실: 생활용 2L, 없으면 끓여야 함
     // 마실 물로는 씻지 않는다
+    // 대피소에서는 대피소 물을 쓴다. 바깥과 남의 건물에서는 들고 있는 물로 손만 헹군다
     let wash = 0;
-    if (firstNight) wash = 2;
+    if (firstNight || where === '대피소') wash = 2;
     else for (const k of ['생활용', '끓여야 함']) {
-      const t = Math.min(2 - wash, R.물[k]);
+      const t = this.take(k, (where === '내 방' ? 2 : 0.5) - wash);
       if (t <= 0) continue;
-      R.물[k] -= t; wash += t; deltas.push(`물 −${fmt(t)}L (${k})`);
+      wash += t; deltas.push(`물 −${fmt(t)}L (${k})`);
     }
-    if (wash >= 1) S.dirty = 0; else S.dirty++;
-    if (!firstNight && wash >= 1) text.push(wash >= 2 ? '받아 둔 물로 얼굴과 손을 닦고, 쓰고 난 물은 변기에 부었다.' : '물이 모자라 수건을 적셔 얼굴만 겨우 닦았다.');
+    if (wash >= 1 || (where !== '내 방' && wash > 0)) S.dirty = 0; else S.dirty++;
+    if (!firstNight) {
+      if (where === '대피소') text.push('대피소 화장실 앞에 줄을 서서 겨우 손과 얼굴을 씻었다.');
+      else if (where === '내 방') { if (wash >= 2) text.push('받아 둔 물로 얼굴과 손을 닦고, 쓰고 난 물은 변기에 부었다.'); else if (wash >= 1) text.push('물이 모자라 수건을 적셔 얼굴만 겨우 닦았다.'); }
+      else if (wash > 0) text.push('들고 있던 물을 조금 덜어 손만 헹궜다.');
+    }
     if (S.dirty >= 3) { text.push('며칠째 씻지 못했다. 몸에서 나는 냄새에 이제 익숙해졌다는 게 더 싫다.'); if (rand(S) < 0.15) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 60 }); }
     // 4. 추위
     let cold = firstNight ? 0 : 1;
@@ -856,12 +916,14 @@ export class Game {
     if (where === '대피소') { cold = 0; why.push('대피소는 사람이 많아 공기가 조금 덜 차다'); }
     if (!firstNight) {
       if (this.w('기온') === '풀림') { cold -= 1; why.push('밤기온이 조금 풀렸다'); }
-      if (this.w('기온') === '영하' && where !== '대피소') why.push('영하의 밤, 냉기가 벽을 타고 스민다');
-      const warm = this.warmth();
-      if (warm >= 5) { cold -= 2; why.push('옷과 이불을 겹겹이 덮어 몸을 지켰다'); }
-      else if (warm >= 3) { cold -= 1; why.push('외투를 입은 채 이불을 덮고 잤다'); }
-      else if (warm >= 2) why.push('이불 한 장과 외투로는 새벽 냉기를 다 막지 못했다');
-      else why.push('덮을 것이 변변찮아 밤새 몸을 웅크렸다');
+      if (this.w('기온') === '영하' && where !== '대피소') why.push(where === '바깥' ? '영하의 밤, 땅에서 올라오는 냉기가 뼛속까지 스민다' : '영하의 밤, 냉기가 벽을 타고 스민다');
+      // 이불처럼 방에 두는 것은 방에서만 덮는다
+      const warm = this.warmth(where === '내 방');
+      const bedding = where === '내 방' && Object.keys(S.items).some(id => this.stays(id) && this.items.get(id)?.쓰임?.보온성);
+      if (warm >= 5) { cold -= 2; why.push(bedding ? '옷과 이불을 겹겹이 덮어 몸을 지켰다' : '가진 옷을 겹겹이 껴입어 몸을 지켰다'); }
+      else if (warm >= 3) { cold -= 1; why.push(bedding ? '외투를 입은 채 이불을 덮고 잤다' : '외투 깃을 세우고 몸을 잔뜩 웅크렸다'); }
+      else if (warm >= 2) why.push(bedding ? '이불 한 장과 외투로는 새벽 냉기를 다 막지 못했다' : '외투 하나로는 냉기를 다 막지 못했다');
+      else why.push(bedding ? '덮을 것이 변변찮아 밤새 몸을 웅크렸다' : '덮을 것이 없어 밤새 몸을 웅크렸다');
     }
     const together = S.with.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
     if (together) { cold -= 1; why.push(S.with.length ? `${S.with.map(x => this.npcs.get(x).이름).join(', ')}와 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
@@ -876,7 +938,13 @@ export class Game {
     S.stats.날마다결정.push(S.stats.결정오늘); S.stats.결정오늘 = 0;
     S.day += 1; S.min = DAY_START; S.randToday = 0; S.ui = 'hub';
     this.newDay();
-    text.push({ 맑음: '아침 하늘이 시리도록 맑다.', 흐림: '하늘이 낮게 내려앉았다.', 눈: '밤새 눈이 내려 창틀에 하얗게 쌓였다.', 강풍: '창문이 바람에 덜컹거린다.' }[this.w('날씨')] || '');
+    const 날 = this.w('날씨');
+    const 아침 = where === '바깥'
+      ? { 맑음: '눈을 뜨니 하늘이 시리도록 맑다.', 흐림: '눈을 뜨니 잿빛 하늘이 낮게 내려앉아 있다.', 눈: '밤새 내린 눈이 외투 위에 얇게 쌓여 있다.', 강풍: '바람이 나뭇가지를 거칠게 흔든다.' }
+      : where === '대피소'
+        ? { 맑음: '높은 창으로 아침 햇빛이 든다.', 흐림: '높은 창 너머 하늘이 잿빛이다.', 눈: '출입문 앞에 밤새 내린 눈이 쌓였다.', 강풍: '바람에 체육관 지붕이 웅웅 운다.' }
+        : { 맑음: '아침 하늘이 시리도록 맑다.', 흐림: '하늘이 낮게 내려앉았다.', 눈: '밤새 눈이 내려 창틀에 하얗게 쌓였다.', 강풍: '창문이 바람에 덜컹거린다.' };
+    text.push(아침[/** @type {keyof typeof 아침} */ (날)] || '');
     S.result = { title: `${S.day - 1}일차 밤 (${where})`, text: text.filter(Boolean), deltas };
     if (S.st.아픔 >= 3 && !S.end) S.queue.unshift('p.weak');
     this.flushDue();

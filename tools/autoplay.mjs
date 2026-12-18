@@ -14,7 +14,9 @@ export const readJson = async (/** @type {string} */ p) => JSON.parse(await read
 export function pickCareful(G, sc) {
   const S = G.S, ok = sc.choices.map((c, i) => ({ c, i })).filter(x => x.c.enabled);
   const want = [];
-  const drink = G.total('물', '마셔도 됨'), raw = G.total('물', '끓여야 함');
+  // 물은 들고 있는 것과 방에 둔 것을 합쳐 본다
+  const W = (/** @type {string} */ k) => S.res.물[k] + S.res.방물[k];
+  const drink = W('마셔도 됨'), raw = W('끓여야 함');
   const food = G.total('먹을 것', ''), rice = G.total('먹을 것', '익혀야 함');
   const has = (s) => ok.find(x => x.c.label.includes(s));
   if (sc.kind === 'event' || sc.kind === 'result') {
@@ -32,6 +34,7 @@ export function pickCareful(G, sc) {
   if (S.st.아픔 >= 1) order.push('해열진통제');
   if (raw >= 1 && drink < 6) order.push('물을 끓인다');
   if (rice >= 1 && food < 2) order.push('쌀을 익힌다');
+  const can = has('말통'); if (can) return can.i;
   const look = ok.find(x => String(x.c.id || '').startsWith('look.') || (x.c.label.includes('정수기') && G.freeRoom() >= 0.5));
   if (look) return look.i;
   if (S.st.추위 >= 2) order.push('버너를 켜고');

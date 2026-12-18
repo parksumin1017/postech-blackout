@@ -97,6 +97,13 @@ function side() {
     const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}%`).join(', ')})` : '';
     return `<span class="item">${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
   }).join('');
+  const 물합 = (/** @type {Record<string,number>} */ p) => p['마셔도 됨'] + p['끓여야 함'] + p.생활용;
+  // 물마다 들고 있는 양과 방에 둔 양을 나눠 보인다
+  const water = (/** @type {string} */ k, days = false) => {
+    const c = R.물[k], h = R.방물[k], all = c + h;
+    const parts = [c > 0 ? `들고 ${fmt(c)}` : '', h > 0 ? `방 ${fmt(h)}` : ''].filter(Boolean).join(' · ');
+    return row(k, `${parts || '0'}L${days && all > 0 ? ` · ${fmt(all / 2)}일분` : ''}`, all === 0);
+  };
   const abil = new Set(S.abil);
   const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.join(', ')})` : ''}`; }).join(', ');
   const rels = Object.entries(S.rel).filter(([k]) => !S.gone.includes(k)).map(([k, v]) => `<span>${esc(G.npcs.get(k)?.이름 || k)}: ${v}</span>`).join('');
@@ -106,10 +113,11 @@ function side() {
     <div class="dim">${때of(S.min)} · ${esc(place)} · ${G.w('날씨')}, ${G.w('기온')}</div>
     <h2>몸</h2>${stat('추위', 3)}${stat('아픔', 3)}${stat('스트레스', 2)}
     <h2>물 (하루 2L)</h2>
-    ${row('마셔도 됨', `${fmt(R.물['마셔도 됨'])}L · ${fmt(R.물['마셔도 됨'] / 2)}일분`)}
-    ${row('끓여야 함', `${fmt(R.물['끓여야 함'])}L`, R.물['끓여야 함'] === 0)}
-    ${row('생활용', `${fmt(R.물.생활용)}L`, R.물.생활용 === 0)}
-    ${row('그릇', `들고 다님 ${fmt(G.capacity())}L · 전부 ${fmt(G.storage())}L`, true)}
+    ${water('마셔도 됨', true)}
+    ${water('끓여야 함')}
+    ${water('생활용')}
+    ${row('들고 다니는 그릇', `${fmt(G.carried())} / ${fmt(G.capacity())}L`, G.capacity() === 0)}
+    ${row('방에 둔 그릇', `${fmt(물합(R.방물))} / ${fmt(G.homeCap())}L`, G.homeCap() === 0)}
     <h2>먹을 것 (하루 1일분)</h2>
     ${row('먹을 수 있음', `${fmt(G.total('먹을 것', ''))}일분`)}
     ${row('익혀야 함', `${fmt(R.먹을것['익혀야 함'])}일분`, R.먹을것['익혀야 함'] === 0)}
