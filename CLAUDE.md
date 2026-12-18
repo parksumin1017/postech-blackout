@@ -109,6 +109,10 @@
 | `data/registry.json` | 등록부: 능력, 자원, 상태, 세계 키, 기억 이름 | 손으로. `tools/check_data.py`가 검사 |
 | `data/items.json`, `traits.json`, `loot_tables.json` | 물건, 성향, 물자표 | 손으로. 내용은 `문서/기획/시작 소지품.md`에서 |
 | `data/world_init.json` | 세계 상태 초기값 | 손으로 |
+| `data/places.json`, `data/actions.json` | 시제품의 장소·사람과 행동 | 손으로 |
+| `data/events/city.json`, `data/events/prototype.json` | 사건 데이터: 묶음 01(확정)과, 시제품용으로 옮긴 묶음 02·03 일부 | 손으로. 묶음이 확정되면 다시 옮긴다 |
+| `game/` | 게임. `engine/game.js`(규칙), `ui/`(화면), `test/`(시험: `node --test game/test/engine.test.mjs`). 띄우기: 저장소 맨 위에서 `python -m http.server` 뒤 `/game/` | 손으로 |
+| `tools/autoplay.mjs` | 자동 플레이: `node tools/autoplay.mjs 200 careful` | |
 | `mockup/play.html` | 화면 목업 | 손으로 |
 
 **요청이 오면 여는 곳**

@@ -1,0 +1,33 @@
+:root { --bg:#101418; --panel:#171d23; --line:#2a333c; --text:#dfe5ea; --dim:#8b97a3; --warm:#e8b86b; --bad:#e07a6b; --good:#7fc79a; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.7 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+#app { display:grid; grid-template-columns: 290px 1fr; min-height:100vh; }
+aside { background:var(--panel); border-right:1px solid var(--line); padding:18px 16px; font-size:14px; position:sticky; top:0; height:100vh; overflow:auto; }
+aside h1 { font-size:15px; color:var(--warm); margin:0 0 2px; }
+aside .clock { font-size:22px; margin:4px 0 2px; }
+aside h2 { font-size:12px; color:var(--dim); font-weight:600; margin:16px 0 6px; letter-spacing:.05em; }
+.row { display:flex; justify-content:space-between; gap:8px; }
+.row .v { color:var(--text); text-align:right; }
+.dim { color:var(--dim); }
+.meter { display:flex; gap:3px; margin-top:2px; }
+.meter i { flex:1; height:6px; background:#26303a; border-radius:2px; }
+.meter i.on { background:var(--bad); }
+.stat { margin-bottom:8px; }
+.tags span { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:0 6px; margin:0 4px 4px 0; font-size:13px; }
+main { max-width:760px; padding:28px 32px 80px; }
+#log .entry { color:var(--dim); border-left:2px solid var(--line); padding-left:12px; margin-bottom:14px; font-size:14px; }
+#log .entry b { color:#a9b4be; font-weight:600; }
+#scene h3 { color:var(--warm); margin:0 0 10px; font-size:19px; }
+#scene p { margin:0 0 10px; }
+.deltas { margin:8px 0 14px; display:flex; flex-wrap:wrap; gap:6px; }
+.deltas span { background:#1f2830; border:1px solid var(--line); border-radius:4px; padding:1px 8px; font-size:14px; }
+.deltas span.bad { color:var(--bad); border-color:#5b3530; }
+.deltas span.good { color:var(--good); border-color:#2f5440; }
+.choices { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+.choices button { text-align:left; background:#1b232b; color:var(--text); border:1px solid #33414d; border-radius:6px; padding:10px 14px; font:inherit; cursor:pointer; display:flex; justify-content:space-between; gap:12px; }
+.choices button:hover:not(:disabled) { border-color:var(--warm); }
+.choices button:disabled { color:#6b5a58; border-color:#3a2d2b; cursor:default; }
+.choices button small { color:var(--dim); font-size:13px; white-space:nowrap; }
+.tools { margin-top:18px; display:flex; gap:8px; }
+.tools button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:4px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; }
+@media (max-width: 760px) { #app { grid-template-columns:1fr; } aside { position:static; height:auto; border-right:none; border-bottom:1px solid var(--line); } main { padding:18px; } }

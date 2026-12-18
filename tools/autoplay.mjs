@@ -1,0 +1,92 @@
+// 자동 플레이: 0~75일을 사람 없이 끝까지 돌리고 표를 낸다 (개발.md 1절).
+// 입력: data/*.json. 출력: 표준 출력에 표.
+// 사용법: node tools/autoplay.mjs [판 수=200] [방식=careful|random]
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { loadData } from '../game/data_files.js';
+import { Game } from '../game/engine/game.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const readJson = async (/** @type {string} */ p) => JSON.parse(await readFile(join(root, p), 'utf-8'));
+
+/** 아끼는 방식: 할 수 있는 일 중 지금 모자란 것을 채우는 행동을 고른다 */
+export function pickCareful(G, sc) {
+  const S = G.S, ok = sc.choices.map((c, i) => ({ c, i })).filter(x => x.c.enabled);
+  const want = [];
+  const drink = G.total('물', '마셔도 됨'), raw = G.total('물', '끓여야 함');
+  const food = G.total('먹을 것', ''), rice = G.total('먹을 것', '익혀야 함');
+  const has = (s) => ok.find(x => x.c.label.includes(s));
+  if (sc.kind === 'event' || sc.kind === 'result') {
+    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다'];
+    const good = ok.filter(x => !bad.some(b => x.c.label.includes(b)));
+    return (good[Math.floor(Math.random() * good.length)] || ok[0]).i;
+  }
+  if (sc.kind === 'move') {
+    const target = S._goal;
+    const t = ok.find(x => x.c.id === target);
+    return (t || ok[ok.length - 1]).i;
+  }
+  // 거점
+  const order = [];
+  if (S.st.아픔 >= 1) order.push('해열진통제');
+  if (raw >= 1 && drink < 6) order.push('물을 끓인다');
+  if (rice >= 1 && food < 2) order.push('쌀을 익힌다');
+  order.push('살핀다');
+  if (S.st.추위 >= 2) order.push('버너를 켜고');
+  if (S.day <= 3) order.push('사람을 모은다');
+  for (const s of order) { const x = has(s); if (x) return x.i; }
+  // 할 일을 정해 이동
+  const late = S.min >= 17 * 60;
+  let goal = null;
+  if (late) goal = (G.w('대피소.D-06') === '열림' && S.day >= 8) ? 'D-06' : 'DM-09';
+  else if (G.w('대피소.D-06.배급') === '시작됨' && !(S.last['p.ration'] === S.day)) goal = 'D-06';
+  else if (drink + raw < 8) goal = G.places.get('M-14') && G.test({ 기억: '나.앎.저수조' }) && G.w('저수조.M-14') !== '빔' ? 'M-14' : 'O-pond';
+  else if (G.total('연료', '땔감') < 3 && !G.hasBurner()) goal = 'M-15';
+  else if ((raw >= 1 || rice >= 1) && !G.hasPot()) goal = G.w('대피소.D-06') === '열림' ? 'D-06' : G.w('가스.도시') === '있음' ? 'D-01' : 'DM-09';
+  else if (food < 3) goal = ['D-01', 'M-06', 'S-01', 'DM-09'][Math.floor(Math.random() * 4)];
+  else goal = ['O-pond', 'D-01', 'DM-09', 'M-15'][Math.floor(Math.random() * 4)];
+  if (goal === S.place) {
+    const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '뒤진다', 'DM-09': '빈 방' }[goal];
+    const x = (rice >= 1 && has('쌀을 익힌다')) || (raw >= 1 && has('물을 끓인다')) || has('냄비') || has(here) || (late ? has('잔다') : null);
+    if (x) return x.i;
+    if (late && has('잔다')) return has('잔다').i;
+    const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건));
+    S._goal = others[Math.floor(Math.random() * others.length)];
+    return has('다른 곳').i;
+  }
+  S._goal = goal;
+  return has('다른 곳').i;
+}
+
+export function runOne(D, seed, mode = 'careful', maxSteps = 6000) {
+  const G = Game.create(D, seed);
+  let steps = 0;
+  while (!G.S.end && steps++ < maxSteps) {
+    const sc = G.scene();
+    if (sc.kind === 'ending') break;
+    const enabled = sc.choices.map((c, i) => c.enabled ? i : -1).filter(i => i >= 0);
+    const i = mode === 'random' ? enabled[Math.floor(Math.random() * enabled.length)] : pickCareful(G, sc);
+    G.choose(i);
+  }
+  return G;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const n = +(process.argv[2] || 200), mode = process.argv[3] || 'careful';
+  const D = await loadData(readJson);
+  const ends = {}, days = [], causes = {}, dec = [];
+  for (let s = 1; s <= n; s++) {
+    const G = runOne(D, s * 7919, mode);
+    const id = G.S.end?.id || '멈춤';
+    ends[id] = (ends[id] || 0) + 1;
+    if (id === 'death') { days.push(G.S.day); const c = G.S.dry >= 3 ? '목마름' : G.S.hungry >= 3 ? '굶주림' : G.S.st.추위 >= 3 ? '추위' : '병·다침'; causes[c] = (causes[c] || 0) + 1; }
+    dec.push(...G.S.stats.날마다결정);
+  }
+  days.sort((a, b) => a - b);
+  const q = (p) => days.length ? days[Math.floor(p * (days.length - 1))] : '-';
+  console.log(`방식 ${mode}, ${n}판`);
+  console.log('끝:', ends);
+  console.log('죽은 날 (10%, 50%, 90%):', q(0.1), q(0.5), q(0.9), ' 까닭:', causes);
+  console.log('하루 결정 수 평균:', (dec.reduce((a, b) => a + b, 0) / Math.max(1, dec.length)).toFixed(1));
+}
