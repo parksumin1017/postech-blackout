@@ -343,6 +343,8 @@ export class Game {
     if (e.조건 && !e.예약 && !this.test(e.조건)) return [];
     if (e.시간 !== undefined) { this.pass(e.시간); return []; }
     if (e.이동) { S.place = e.이동; return []; }
+    // 길 위에서 돌아선다: 걸은 시간은 이미 썼고, 출발한 곳으로 돌아간다
+    if (e.되돌아감) { if (S.from) S.place = S.from; return []; }
     if (e.자원) {
       let 양 = typeof e.더함 === 'number' ? e.더함 : rollRange(S, e.더함);
       if (e.용기만큼) 양 = Math.min(e.용기만큼, this.freeRoom(e.그릇 === '전부'));
@@ -571,7 +573,10 @@ export class Game {
     const e = this.currentEvent();
     if (S.end || S.result) return this.scene();
     if (e) {
-      const choices = this.options(e).map((/** @type {any} */ c) => ({ label: c.문구, enabled: this.test(c.요구), hint: c.요구 && !this.test(c.요구) ? this.needText(c.요구) : '' }));
+      const choices = this.options(e).map((/** @type {any} */ c) => {
+        const ok = this.test(c.요구), m = this.choiceMinutes(c);
+        return { label: c.문구, enabled: ok, hint: c.요구 && !ok ? this.needText(c.요구) : m ? `+${this.durText(m)}` : '' };
+      });
       return { kind: 'event', title: e.제목, text: this.body(e), deltas: S.evDeltas || [], choices };
     }
     if (S.ui === 'move') {
@@ -633,6 +638,18 @@ export class Game {
     if (this.S.st.아픔 >= 2) m *= 1.5;
     if (this.total('물') >= 10) m *= 1.2;
     return Math.max(10, Math.ceil(m / 10) * 10);
+  }
+  /** 선택지에 드는 시간: `시간` 칸, 없으면 맞는 첫 갈래의 `시간` 효과 @param {any} c */
+  choiceMinutes(c) {
+    if (c.시간) return c.시간;
+    const g = (c.갈래 || []).find((/** @type {any} */ g) => this.test(g.조건));
+    const t = (g?.결과 || []).find((/** @type {any} */ x) => x.시간 !== undefined && !x.조건);
+    return t ? t.시간 : 0;
+  }
+  /** 정확한 시간 글: 10분, 1시간, 1시간 30분 @param {number} m */
+  durText(m) {
+    const h = Math.floor(m / 60), mm = m % 60;
+    return [h ? `${h}시간` : '', mm ? `${mm}분` : ''].filter(Boolean).join(' ');
   }
   /** @param {number} m */
   roughTime(m) {
@@ -716,6 +733,7 @@ export class Game {
     if (!r || m === null) return;
     const edgeIds = r.edges.map(e => `${e.a}~${e.b}`).concat(r.edges.map(e => `${e.b}~${e.a}`));
     this.pass(m);
+    S.from = S.place;
     S.place = to;
     this.trigger('통과', { 길: edgeIds });
     this.trigger('머묾');
@@ -819,11 +837,16 @@ export class Game {
     const spoiled = R.상함.filter(x => x.날 <= S.day + 1).reduce((s, x) => s + x.양, 0);
     if (spoiled > 0) { R.상함 = R.상함.filter(x => x.날 > S.day + 1); text.push('냉장고에서 가져온 음식에서 시큼한 냄새가 난다. 아깝지만 버렸다.'); deltas.push(`먹을 것 −${fmt(spoiled)}일분 (상하기 쉬움)`); }
     // 3. 씻기와 화장실: 생활용 2L, 없으면 끓여야 함
-    let wash = firstNight ? 2 : Math.min(2, R.물.생활용); if (!firstNight) R.물.생활용 -= wash;
-    if (wash < 2) { const t = Math.min(2 - wash, R.물['끓여야 함']); R.물['끓여야 함'] -= t; wash += t; }
     // 마실 물로는 씻지 않는다
+    let wash = 0;
+    if (firstNight) wash = 2;
+    else for (const k of ['생활용', '끓여야 함']) {
+      const t = Math.min(2 - wash, R.물[k]);
+      if (t <= 0) continue;
+      R.물[k] -= t; wash += t; deltas.push(`물 −${fmt(t)}L (${k})`);
+    }
     if (wash >= 1) S.dirty = 0; else S.dirty++;
-    if (wash > 0 && !firstNight) deltas.push(`씻고 화장실에 물 −${fmt(wash)}L`);
+    if (!firstNight && wash >= 1) text.push(wash >= 2 ? '받아 둔 물로 얼굴과 손을 닦고, 쓰고 난 물은 변기에 부었다.' : '물이 모자라 수건을 적셔 얼굴만 겨우 닦았다.');
     if (S.dirty >= 3) { text.push('며칠째 씻지 못했다. 몸에서 나는 냄새에 이제 익숙해졌다는 게 더 싫다.'); if (rand(S) < 0.15) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 60 }); }
     // 4. 추위
     let cold = firstNight ? 0 : 1;
