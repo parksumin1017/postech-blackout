@@ -78,6 +78,7 @@ class Checker:
         self.res_tags = {t['id']: t.get('붙는자원') for t in reg.get('자원표시', [])}
         self.uses = self.unique_ids(w + ' 물건쓰임', reg.get('물건쓰임', []))
         self.place_kinds = set(reg.get('장소종류', []))
+        self.search_spots = set(reg.get('조사 곳', []))
         self.grounds = set(reg.get('근거값', GROUNDS_DEFAULT))
         classes = set(reg.get('능력분류', []))
 
@@ -194,8 +195,12 @@ class Checker:
             for o in r.get('잘붙는', []):
                 if o not in ids:
                     self.err(at, f'잘붙는 성향 "{o}"이 없다')
-            if not r.get('회상'):
-                self.warn(at, '회상 문장이 없다')
+            if not isinstance(r.get('회상'), str) or not r.get('회상'):
+                self.err(at, '회상 문장(문자열)이 없다')
+            if not r.get('찾음'):
+                self.err(at, '찾음 문장이 없다')
+            if r.get('찾는 곳') not in self.search_spots:
+                self.err(at, f'등록 안 된 찾는 곳 "{r.get("찾는 곳")}"')
             if r.get('종류') == '기질' and r.get('물건'):
                 self.err(at, '기질 성향은 물건을 끌고 오지 않는다')
 
