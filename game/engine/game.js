@@ -802,7 +802,16 @@ export class Game {
     // 사건을 여는 행동은 그 사건이 더 일어날 수 없으면 숨긴다 (한 번뿐인 사건, 끝난 사건)
     const dead = (/** @type {any} */ a) => (a.결과 || []).some((/** @type {any} */ r) => r.사건 && !r.조건 && !this.canFire(this.events.get(r.사건)));
     const lockedGym = S.place === 'D-06' && this.w('대피소.D-06') !== '열림';
-    return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(lockedGym && ['any.boil', 'any.cook', 'any.coffee'].includes(a.id)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임) && !dead(a));
+    const phonePct = (S.inst.phone || [100])[0];
+    const laptopPct = (S.inst.laptop || [0])[0];
+    return this.D.actions.행동.filter((/** @type {any} */ a) => {
+      if (!(a.어디서 === '*' || a.어디서.includes(S.place))) return false;
+      if (lockedGym && ['any.boil', 'any.cook', 'any.coffee'].includes(a.id)) return false;
+      if (a.id.startsWith('any.charge_') && phonePct > 75) return false;
+      if (a.id === 'any.charge_laptop' && laptopPct < 20) return false;
+      if (a.조사 && S.mem.includes(`나.조사.${a.조사}`)) return false;
+      return this.test(a.보임) && !dead(a);
+    });
   }
   /** 오늘 쓸 수 있는 기운 상한: 추위와 아픔이 심할수록 하루에 할 수 있는 일이 준다 */
   maxEnergy() {
@@ -1251,20 +1260,20 @@ export class Game {
     }
     // 5. 회복과 마음
     if (S.st.아픔 > 0 && need <= 0.5 && food <= 0.5 && S.st.추위 <= 1 && rand(S) < 0.22) { text.push('푹 자고 나니 몸이 한결 가볍다.'); deltas.push(...this.addState('아픔', -1)); }
-    if (S.st.스트레스 > 0 && (together || pets.length) && food <= 0.5 && rand(S) < 0.35) { text.push('곁에서 들리는 숨소리에 마음이 조금 놓인다.'); deltas.push(...this.addState('스트레스', -1)); }
-    if (!together && !pets.length && S.day >= 3 && rand(S) < 0.2) { text.push('혼자 누워 있으니 잡생각이 꼬리를 문다. 집은 무사할까.'); deltas.push(...this.addState('스트레스', 1)); }
+    if (S.st.스트레스 > 0 && (together || pets.length) && food <= 0.5 && rand(S) < 0.35) { text.push('어둠 속에서 곁의 숨소리가 들린다. 혼자가 아니라는 사실만으로 가슴을 누르던 무게가 조금 덜어진다.'); deltas.push(...this.addState('스트레스', -1)); }
+    if (!together && !pets.length && S.day >= 3 && rand(S) < 0.2) { text.push('칠흑 같은 어둠 속에 혼자 누워 있으니 정적이 귀를 먹먹하게 울린다. 바깥세상은 아직 그대로일까. 집은 무사할까.'); deltas.push(...this.addState('스트레스', 1)); }
     // 다음 날
     S.stats.날마다결정.push(S.stats.결정오늘); S.stats.결정오늘 = 0;
     S.day += 1; S.min = DAY_START; S.randToday = 0; S.ui = 'hub';
     this.newDay();
     const 날 = this.w('날씨');
     const 아침 = where === '차 안'
-      ? { 맑음: '김 서린 차창 너머로 하늘이 시리도록 맑다.', 흐림: '김 서린 차창 너머 하늘이 잿빛이다.', 눈: '밤새 내린 눈이 앞유리를 하얗게 덮었다.', 강풍: '바람에 차체가 조금씩 흔들린다.' }
+      ? { 맑음: '성애 낀 차창 너머로 하늘이 시리도록 맑다. 아무 일도 없었다는 듯 태양이 뜬다.', 흐림: '김 서린 차창 너머로 납빛 하늘이 낮게 내려앉아 있다.', 눈: '밤새 소리 없이 내린 눈이 앞유리를 하얗게 덮어 버렸다.', 강풍: '겨울바람이 차체를 흔들며 윙윙 지나간다.' }
       : where === '바깥'
-      ? { 맑음: '눈을 뜨니 하늘이 시리도록 맑다.', 흐림: '눈을 뜨니 잿빛 하늘이 낮게 내려앉아 있다.', 눈: '밤새 내린 눈이 외투 위에 얇게 쌓여 있다.', 강풍: '바람이 나뭇가지를 거칠게 흔든다.' }
+      ? { 맑음: '눈을 뜨니 하늘이 시리도록 맑다. 불 꺼진 건물들 위로 겨울 햇빛만 무심하게 쏟아진다.', 흐림: '눈을 뜨니 잿빛 하늘이 캠퍼스 위로 무겁게 내려앉아 있다.', 눈: '밤새 내린 눈이 외투 위에 얇게 쌓여 있다. 온 세상이 하얗게 얼어붙었다.', 강풍: '칼바람이 빈 나뭇가지를 거칠게 흔들며 지나간다.' }
       : where === '대피소'
-        ? { 맑음: '높은 창으로 아침 햇빛이 든다.', 흐림: '높은 창 너머 하늘이 잿빛이다.', 눈: '출입문 앞에 밤새 내린 눈이 쌓였다.', 강풍: '바람에 체육관 지붕이 웅웅 운다.' }
-        : { 맑음: '아침 하늘이 시리도록 맑다.', 흐림: '하늘이 낮게 내려앉았다.', 눈: '밤새 눈이 내려 창틀에 하얗게 쌓였다.', 강풍: '창문이 바람에 덜컹거린다.' };
+        ? { 맑음: '높은 체육관 창으로 차가운 아침 햇빛이 비스듬히 떨어진다.', 흐림: '높은 창 너머 하늘이 종일 어둑할 듯한 잿빛이다.', 눈: '출입문 앞에 밤새 내린 눈이 수북이 쌓였다.', 강풍: '바람에 체육관 지붕이 낮게 웅웅 울린다.' }
+        : { 맑음: '아침 하늘이 시리도록 맑다. 모든 걸 꺼뜨린 태양이 아무 일도 없었다는 듯 창문으로 쏟아진다.', 흐림: '하늘이 낮게 내려앉았다. 불 없는 방 안이 대낮에도 어스름하다.', 눈: '밤새 눈이 내려 창틀에 하얗게 쌓였다. 바깥은 발소리 하나 없이 고요하다.', 강풍: '창문이 바람에 덜컹거린다. 빈 건물 전체가 낮게 신음하는 것 같다.' };
     const morningText = [아침[/** @type {keyof typeof 아침} */ (날)] || ''].filter(Boolean);
     const morningDeltas = [];
     const 소문 = this.rumors();
