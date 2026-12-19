@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>불이 꺼진 겨울</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,11 +12,13 @@
 <body>
 <div id="title" hidden></div>
 <div id="app" hidden>
+  <div id="sheet-backdrop" hidden></div>
   <aside id="side"></aside>
   <main>
     <div id="log"></div>
     <section id="scene"></section>
   </main>
+  <footer id="mobile-bar" role="button" tabindex="0" aria-expanded="false" aria-controls="side"></footer>
 </div>
 <script type="module" src="ui/main.js"></script>
 </body>

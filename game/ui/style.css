@@ -32,7 +32,6 @@ main { max-width:760px; padding:28px 32px 80px; }
 .choices button small { color:var(--dim); font-size:13px; white-space:nowrap; }
 .tools { margin-top:18px; display:flex; gap:8px; }
 .tools button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:4px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; }
-@media (max-width: 760px) { #app { grid-template-columns:1fr; } aside { position:static; height:auto; border-right:none; border-bottom:1px solid var(--line); } main { padding:18px; } }
 
 /* 이야기 */
 main { max-width:720px; padding:40px 40px 100px; }
@@ -95,4 +94,73 @@ html, body { overflow-x:hidden; }
 .move-grid button:disabled { color:#6b5a58; border-color:#3a2d2b; cursor:default; }
 .move-grid button small { color:var(--dim); font-size:12px; white-space:nowrap; }
 .move-cancel { margin-top:4px; }
-@media (max-width: 560px) { .move-grid { grid-template-columns:1fr; } }
+#mobile-bar, #sheet-backdrop { display:none; }
+.sheet-handle { display:none; }
+
+@media (max-width: 760px) {
+  body { font-size:16px; line-height:1.85; -webkit-tap-highlight-color:transparent; }
+  body.sheet-open { overflow:hidden; }
+  #app { display:block; min-height:100dvh; }
+  main { max-width:none; padding:18px 18px calc(86px + env(safe-area-inset-bottom, 0px)); }
+  #log { margin-bottom:16px; }
+  #log summary { padding:10px 12px; font-size:13.5px; }
+  #scene h3 { font-size:20px; }
+  #scene p { margin:0 0 13px; }
+  #scene .quote { padding:10px 14px; font-size:15px; }
+  .choices { gap:10px; margin-top:18px; }
+  .choices button { padding:13px 14px; min-height:50px; align-items:center; touch-action:manipulation; flex-wrap:wrap; row-gap:4px; }
+  .choices button:active:not(:disabled) { background:#232e38; border-color:var(--warm); }
+  .choices button small { font-size:12.5px; margin-left:auto; }
+  .move-grid { grid-template-columns:1fr; }
+
+  /* 모바일 하단 상태 푸터 + 슬라이드 업 상태 시트 */
+  #mobile-bar {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    position:fixed; left:0; right:0; bottom:0; z-index:40;
+    background:rgba(20, 24, 28, .96); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    cursor:pointer; user-select:none; touch-action:manipulation;
+    font-size:13.5px;
+  }
+  #mobile-bar .mb-left { min-width:0; display:flex; flex-direction:column; gap:1px; }
+  #mobile-bar .mb-main { display:flex; align-items:baseline; gap:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #mobile-bar .mb-time { color:var(--warm); font-weight:700; font-size:14.5px; }
+  #mobile-bar .mb-place { color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+  #mobile-bar .mb-sub { color:var(--dim); font-size:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  #mobile-bar .mb-sub .warn { color:var(--bad); font-weight:600; }
+  #mobile-bar .mb-btn {
+    flex:none; border:1px solid #394652; border-radius:999px; padding:5px 12px;
+    color:var(--text); background:#1b232b; font-size:12.5px; white-space:nowrap;
+  }
+  body.sheet-open #mobile-bar .mb-btn { border-color:var(--warm); color:var(--warm); }
+
+  #sheet-backdrop {
+    display:block; position:fixed; inset:0; z-index:25;
+    background:rgba(0, 0, 0, .58);
+  }
+  aside#side {
+    position:fixed; left:0; right:0; bottom:0; top:auto; z-index:30;
+    height:auto; max-height:78dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    border-right:none; border-top:1px solid #35414c; border-bottom:none;
+    border-radius:16px 16px 0 0;
+    padding:10px 18px calc(76px + env(safe-area-inset-bottom, 0px));
+    box-shadow:0 -12px 32px rgba(0, 0, 0, .55);
+    transform:translateY(105%);
+    transition:transform .24s cubic-bezier(.22, 1, .36, 1);
+    pointer-events:none;
+  }
+  body.sheet-open aside#side { transform:translateY(0); pointer-events:auto; }
+  .sheet-handle {
+    display:block; width:38px; height:4px; border-radius:999px;
+    background:#3c4752; margin:0 auto 12px;
+  }
+  aside#side h1 { display:none; }
+  .tools { margin-top:20px; }
+  .tools button { padding:8px 14px; font-size:14px; }
+
+  #title { padding:28px 20px; min-height:100dvh; }
+  #title h1 { font-size:34px; }
+  #title .sub { margin:8px 0 30px; font-size:15px; }
+  #title .menu button { padding:14px 16px; font-size:16px; }
+}

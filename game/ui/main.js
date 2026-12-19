@@ -14,11 +14,26 @@ let G;
 /** @type {{title:string, text:string[], deltas:string[]}[]} */
 let history = [];
 let logOpen = false;
+let sheetOpen = false;
+
+function setSheet(/** @type {boolean} */ open) {
+  sheetOpen = open;
+  document.body.classList.toggle('sheet-open', open);
+  const bd = $('#sheet-backdrop');
+  if (bd) bd.hidden = !open;
+  const bar = $('#mobile-bar');
+  if (bar) {
+    bar.setAttribute('aria-expanded', String(open));
+    const btn = bar.querySelector('.mb-btn');
+    if (btn) btn.textContent = open ? '닫기 ▼' : '상태 ▲';
+  }
+}
 
 function loadSave() {
   try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o?.S?.판 === 1 && !o.S.end ? o : null; } catch { return null; }
 }
 function show(/** @type {'title'|'app'} */ which) {
+  if (which !== 'app') setSheet(false);
   $('#title').hidden = which !== 'title';
   $('#app').hidden = which !== 'app';
   window.scrollTo({ top: 0 });
@@ -107,6 +122,7 @@ function side(sc) {
   const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.map(abilLabel).join(', ')})` : ''}`; }).join(', ');
   const rels = Object.entries(S.rel).filter(([k]) => !S.gone.includes(k)).map(([k, v]) => `<span>${esc(G.npcs.get(k)?.이름 || k)}: ${v}</span>`).join('');
   $('#side').innerHTML = `
+    <div class="sheet-handle" aria-hidden="true"></div>
     <h1>불이 꺼진 겨울</h1>
     <div class="clock">${clk.day}일차 · ${시각글(clk.min)}</div>
     <div class="dim">${clk.phase} · ${esc(place)} · ${G.w('날씨')}, ${G.w('기온')}</div>
@@ -133,6 +149,21 @@ function side(sc) {
     ${rels ? `<h2>아는 사람</h2><div class="tags">${rels}</div>` : ''}
     <div class="tools"><button id="restart">처음 화면</button></div>`;
   $('#restart').onclick = () => { save(); title(); };
+  const bar = $('#mobile-bar');
+  if (bar) {
+    const drinkAll = R.물['마셔도 됨'] + R.방물['마셔도 됨'];
+    const foodAll = G.total('먹을 것', '');
+    const warns = [];
+    if (S.st.추위 >= 2) warns.push(`추위 ${S.st.추위}/3`);
+    if (S.st.아픔 >= 2) warns.push(`아픔 ${S.st.아픔}/3`);
+    if (S.st.스트레스 >= 2) warns.push(`스트레스 ${S.st.스트레스}/2`);
+    bar.innerHTML = `
+      <div class="mb-left">
+        <div class="mb-main"><span class="mb-time">${clk.day}일차 ${시각글(clk.min)}</span><span class="mb-place">${esc(place)}</span></div>
+        <div class="mb-sub"><span>물 ${fmt(drinkAll)}L</span><span>식량 ${fmt(foodAll)}일분</span>${warns.length ? `<span class="warn">${esc(warns.join(' · '))}</span>` : ''}</div>
+      </div>
+      <span class="mb-btn">${sheetOpen ? '닫기 ▼' : '상태 ▲'}</span>`;
+  }
 }
 
 function renderChoices(sc) {
@@ -173,8 +204,15 @@ function render() {
   }));
 }
 
+$('#mobile-bar')?.addEventListener('click', () => setSheet(!sheetOpen));
+$('#mobile-bar')?.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSheet(!sheetOpen); }
+});
+$('#sheet-backdrop')?.addEventListener('click', () => setSheet(false));
+
 document.addEventListener('keydown', ev => {
   if ($('#app').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key === 'Escape' && sheetOpen) { setSheet(false); return; }
   if (ev.key === 'Enter') {
     const btns = $('#scene').querySelectorAll('button');
     if (btns.length === 1) { ev.preventDefault(); /** @type {HTMLButtonElement} */ (btns[0]).click(); }
