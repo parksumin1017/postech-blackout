@@ -728,7 +728,8 @@ export class Game {
     const S = this.S;
     // 사건을 여는 행동은 그 사건이 더 일어날 수 없으면 숨긴다 (한 번뿐인 사건, 끝난 사건)
     const dead = (/** @type {any} */ a) => (a.결과 || []).some((/** @type {any} */ r) => r.사건 && !r.조건 && !this.canFire(this.events.get(r.사건)));
-    return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임) && !dead(a));
+    const lockedGym = S.place === 'D-06' && this.w('대피소.D-06') !== '열림';
+    return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(lockedGym && ['any.boil', 'any.cook', 'any.coffee'].includes(a.id)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임) && !dead(a));
   }
   /** 오늘 쓸 수 있는 기운 상한: 추위와 아픔이 심할수록 하루에 할 수 있는 일이 준다 */
   maxEnergy() {
