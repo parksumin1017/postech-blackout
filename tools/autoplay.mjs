@@ -31,6 +31,10 @@ export function pickCareful(G, sc) {
     if (target) {
       const inLocal = ok.some(x => x.c.id === '@move');
       if (inLocal) {
+        if (target === S.place) {
+          const stop = ok.find(x => x.c.id === '');
+          if (stop) return stop.i;
+        }
         const curD = G.map.route(S.place, target)?.minutes ?? 999;
         let best = null, bestD = curD;
         for (const x of ok) {

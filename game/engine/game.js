@@ -290,6 +290,7 @@ export class Game {
       const it = this.items.get(id);
       if (it?.쓰임?.보온성 && !it.소모 && (home || !this.stays(id))) c += it.쓰임.보온성 * n;
     }
+    if (home && this.S.mem.includes('나.창틈막음')) c += 1;
     return c;
   }
 
@@ -505,8 +506,11 @@ export class Game {
     if (e.익히기) return this.cook(e.익히기);
     if (e.물건상태) {
       const arr = S.inst[e.물건상태] || [];
-      if (arr.length) arr[0] = Math.max(0, Math.min(100, arr[0] + e.더함));
-      return [];
+      if (!arr.length) return [];
+      const before = arr[0];
+      arr[0] = Math.max(0, Math.min(100, before + e.더함));
+      const d = Math.round(arr[0] - before);
+      return d ? [`${this.items.get(e.물건상태)?.이름 || e.물건상태} ${d > 0 ? `+${d}` : `−${-d}`}%`] : [];
     }
     throw new Error(`모르는 효과: ${JSON.stringify(e)}`);
   }
@@ -724,9 +728,13 @@ export class Game {
         ch.push({ label: '그만둔다', enabled: true, hint: '', id: '' });
         return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
       }
-      const ch = local.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id }));
-      ch.push({ label: '방향 다시 고르기', enabled: true, hint: '', id: '@move' });
-      return { kind: 'move', title: '근처 장소', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
+      const hereName = this.places.get(here)?.이름 || here;
+      const ch = [
+        { label: '여기서 멈춘다', enabled: true, hint: `${hereName} 둘러보기`, id: '' },
+        ...local.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id })),
+        { label: '다른 방향으로 계속 간다', enabled: true, hint: '', id: '@move' },
+      ];
+      return { kind: 'move', title: `${hereName} 근처`, text: [`지금은 ${hereName}에 있다. 여기서 멈추거나 근처 다른 곳으로 바로 옮길 수 있다.`], deltas: [], choices: ch };
     }
     return this.hub();
   }
@@ -798,7 +806,7 @@ export class Game {
   /** 이 행동이 하루 기운을 쓰는지 @param {any} a */
   costsEnergy(a) {
     if (this.S.day === 0 || a.조사) return false;
-    const free = new Set(['any.pill', 'any.hotpack', 'any.patch', 'any.firstaid', 'any.warm', 'any.coffee', 'any.tablet', 'any.filter', 'lab.sleep', 'dorm.gather', 'dorm.storage_talk']);
+    const free = new Set(['any.pill', 'any.hotpack', 'any.patch', 'any.firstaid', 'any.warm', 'any.coffee', 'any.tablet', 'any.filter', 'any.radio', 'any.walkie', 'any.charge_pb', 'any.charge_pbbig', 'any.charge_laptop', 'any.spirits', 'any.sports', 'any.beer_soju', 'lab.sleep', 'dorm.gather', 'dorm.storage_talk']);
     if (free.has(a.id)) return false;
     return (a.시간 || 0) >= 20 || (a.결과 || []).some((/** @type {any} */ r) => r.사건);
   }
@@ -956,8 +964,9 @@ export class Game {
     if (sc.kind === 'move') {
       if (c.id === '@local') { S.ui = 'move:local'; return; }
       if (c.id === '@move') { S.ui = 'move'; return; }
-      S.ui = 'hub';
-      if (c.id) this.travel(c.id);
+      if (!c.id) { S.ui = 'hub'; return; }
+      S.ui = c.axis ? 'move:local' : 'hub';
+      this.travel(c.id);
       this.afterStep();
       return;
     }
@@ -979,7 +988,8 @@ export class Game {
     const a = this.D.actions.행동.find((/** @type {any} */ x) => x.id === c.id);
     if (a.조사) { this.pushResults(this.investigate(a.조사)); this.trigger('머묾'); this.afterStep(); return; }
     if (this.costsEnergy(a)) S.energy = Math.max(0, (S.energy ?? 5) - 1);
-    if (a.id === 'any.coffee') S.energy = Math.min(this.maxEnergy(), (S.energy ?? 5) + 1);
+    if (a.id === 'any.coffee' || a.id === 'any.sports') S.energy = Math.min(this.maxEnergy(), (S.energy ?? 5) + 1);
+    S.last[a.id] = S.day;
     const res = this.runChoice(a, a.이름);
     if (res.text.length || res.deltas.length) S.result = res;
     if (a.사건덱) this.trigger('행동', { 덱: a.사건덱 });

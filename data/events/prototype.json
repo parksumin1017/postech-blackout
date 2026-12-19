@@ -652,11 +652,36 @@
     {
      "문구": "보조배터리를 준다",
      "요구": {
-      "물건": "powerbank"
+      "하나라도": [
+       {
+        "물건": "powerbank"
+       },
+       {
+        "물건": "powerbank_big"
+       }
+      ]
      },
      "결과": [
       {
+       "조건": {
+        "물건": "powerbank"
+       },
        "잃기": "powerbank"
+      },
+      {
+       "조건": {
+        "모두": [
+         {
+          "아님": {
+           "물건": "powerbank"
+          }
+         },
+         {
+          "물건": "powerbank_big"
+         }
+        ]
+       },
+       "잃기": "powerbank_big"
       },
       {
        "관계": "jihun",
