@@ -134,7 +134,7 @@ function side(sc) {
     ${water('끓여야 함')}
     ${water('생활용')}
     ${row('휴대 용기', `${fmt(G.carried())} / ${fmt(G.capacity())}L`, G.capacity() === 0)}
-    ${row('방 보관 용기', `${fmt(물합(R.방물))} / ${fmt(G.homeCap())}L`, G.homeCap() === 0)}
+    ${row('방에 둔 용기', `${fmt(물합(R.방물))} / ${fmt(G.homeCap())}L`, G.homeCap() === 0)}
     <h2>먹을 것</h2>
     ${row('먹을 수 있음', `${fmt(G.total('먹을 것', ''))}일분`)}
     ${row('익혀야 함', `${fmt(R.먹을것['익혀야 함'])}일분`, R.먹을것['익혀야 함'] === 0)}
