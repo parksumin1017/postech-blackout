@@ -91,7 +91,7 @@ test('자동 플레이 50판이 멈추지 않고 끝난다', () => {
 });
 
 test('물은 두 곳에 있다: 방에 둔 물은 방에서만 쓰고, 나설 때 한 병 챙기고, 오면 옮겨 붓는다', () => {
-  const G = Game.create(D, 11);
+  const G = Game.create(D, 11, 'DM-09');
   G.S.queue = []; G.S.result = null; G.S.ui = 'hub';
   G.S.items = { pet_bottle: 2, basin: 1, trash_bin: 1 };
   for (const p of [G.S.res.물, G.S.res.방물]) for (const k of Object.keys(p)) p[k] = 0;
@@ -220,22 +220,29 @@ test('묶음 04: 랩 소파에서 지내면 지현 선배와 함께 자는 것�
 });
 
 test('들킨 일은 다음 날 소문이 되고 평판을 내린다. 숨길 수 없는 선행은 평판을 올린다', () => {
-  const G = Game.create(D, 31);
+  const G = Game.create(D, 31, 'DM-09');
   hubAt(G, 'DM-09', 3, 22 * 60);
   G.S.sched = [];
   G.apply([{ 기억: '나.남의음식.RC' }]);
   G.sleep(false);
   assert.equal(G.S.sum.평판, '모름', '들키지 않은 일은 세지 않는다');
-  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60;
+  G.S.result = null; G.S.resultQueue = []; G.S.queue = []; G.S.min = 22 * 60;
   G.apply([{ 알림: '근처', 내용: '나.남의음식.RC', 확률: 1 }]);
   G.sleep(false);
+  // 1페이지는 밤 정산, 2페이지는 다음 날 아침(소문·평판)
+  const night = G.scene();
+  assert.equal(night.clock.day, 4);
+  assert.ok(!night.text.join(' ').includes('아침 하늘'));
+  G.choose(0);
   const sc = G.scene();
+  assert.equal(sc.clock.day, 5);
   assert.ok(sc.text.some((/** @type {string} */ t) => t.includes('RC 냉장고에서 남의 음식을')));
   assert.ok(sc.deltas.includes('평판: 모름 → 조심해야 함'));
   assert.ok(G.test({ 요약: '평판', 이다: '조심해야 함' }));
-  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60;
+  G.S.result = null; G.S.resultQueue = []; G.S.queue = []; G.S.min = 22 * 60;
   G.apply([{ 기억: '나.가스신고' }, { 기억: '나.자리양보' }, { 기억: '나.구함.연못' }]);
   G.sleep(false);
+  G.choose(0);
   assert.equal(G.S.sum.평판, '믿을 만함');
   assert.ok(!G.scene().text.some((/** @type {string} */ t) => t.includes('RC 냉장고')), '소문은 한 번만');
 });
@@ -287,4 +294,37 @@ test('사람 동료는 먹을 것을 나눌 뿐 고양이처럼 가르릉거리�
   assert.ok(t.includes('민재와 등을 맞대고'));
   assert.ok(t.includes('노벨이가 품에 파고들어'));
   assert.ok(!t.includes('민재가 품에'));
+});
+
+test('시작 위치는 9동 고정이 아니라 여러 장소에서 무작위로 뽑히고, 모두 정전 사건으로 시작한다', () => {
+  const seen = new Set();
+  for (let s = 1; s <= 40; s++) {
+    const G = Game.create(D, s * 17);
+    seen.add(G.S.place);
+    const sc = G.scene();
+    assert.equal(sc.kind, 'event');
+    assert.equal(sc.title, '정전');
+  }
+  assert.ok(seen.size >= 3, `여러 시작 위치가 나와야 한다: ${[...seen].join(', ')}`);
+});
+
+test('지갑과 폰 확인은 현금이 없어도 상태 정보를 보여 주고, 성향은 별도 페이지로 나뉜다', () => {
+  const G = Game.create(D, 40, 'DM-09');
+  G.S.hidden['지갑과 폰'] = [{ 성향: 'driver' }];
+  const pages = G.investigate('지갑과 폰');
+  assert.equal(pages.length, 2);
+  assert.ok(pages[0].text.some(t => t.includes('폰 배터리')));
+  assert.ok(pages[1].quote.length > 0);
+  assert.ok(pages[1].deltas.includes('+운전'));
+});
+
+test('사흘 조용히 버티기는 사건이 생기면 중간에 멈춘다', () => {
+  const G = Game.create(D, 41, 'DM-09');
+  hubAt(G, 'DM-09', 4, 9 * 60);
+  G.S.res.물['마셔도 됨'] = 10;
+  G.S.res.먹을것[''] = 10;
+  G.skipDays(3);
+  // 5일차에 대피소 사건(c01.8)이 예약되어 있으므로 1일만 지나고 멈춰야 한다
+  assert.equal(G.S.day, 5);
+  assert.ok(G.S.queue.includes('c01.8'));
 });

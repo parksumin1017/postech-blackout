@@ -1,7 +1,7 @@
 // @ts-check
 // 화면. 엔진이 주는 장면을 그리고, 고른 것을 엔진에 넘긴다. 게임 규칙은 여기 두지 않는다.
 import { loadData } from '../data_files.js';
-import { Game, 때of, 시각글 } from '../engine/game.js';
+import { Game, START_INTROS, 때of, 시각글 } from '../engine/game.js';
 
 const SAVE = 'blackout.save';
 const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s));
@@ -54,14 +54,14 @@ function title() {
 
 /** 시작 소개 */
 function intro() {
-  const paras = [
-    '포스텍 학부 2학년. 겨울방학이지만 연구참여 때문에 기숙사 9동 4층에 남아 있다. 룸메이트는 짐을 빼고 집에 내려갔다.',
-    '방학의 캠퍼스는 조용하다. 따뜻한 방, 지곡회관 밥, 연구실을 오가는 날들. 이번 겨울도 그렇게 지나갈 줄 알았다.',
-  ];
-  $('#title').innerHTML = `<div class="box intro">${paras.map((p, i) => `<p style="animation-delay:${0.2 + i * 1.4}s">${esc(p)}</p>`).join('')}
-    <div class="menu" style="animation-delay:${0.4 + paras.length * 1.4}s; opacity:0; animation-fill-mode:forwards"><button data-a="go"><span>시작한다</span></button></div></div>`;
+  const nextGame = Game.create(D, (Math.random() * 2 ** 31) | 0);
+  const startPlace = nextGame.S.startPlace || 'DM-09';
+  const startName = D.places.장소.find((/** @type {any} */ p) => p.id === startPlace)?.이름 || startPlace;
+  const paras = START_INTROS[/** @type {keyof typeof START_INTROS} */ (startPlace)] || START_INTROS['DM-09'];
+  $('#title').innerHTML = `<div class="box intro"><div class="start-loc">시작 위치 · ${esc(startName)}</div>${paras.map((p, i) => `<p style="animation-delay:${0.2 + i * 1.1}s">${esc(p)}</p>`).join('')}
+    <div class="menu" style="animation-delay:${0.4 + paras.length * 1.1}s; opacity:0; animation-fill-mode:forwards"><button data-a="go"><span>시작한다</span></button></div></div>`;
   $('#title').querySelector('button')?.addEventListener('click', () => {
-    G = Game.create(D, (Math.random() * 2 ** 31) | 0);
+    G = nextGame;
     history = [];
     save();
     show('app');
@@ -85,40 +85,41 @@ function tone(d) {
   return '';
 }
 
-function side() {
+/** @param {any} [sc] */
+function side(sc) {
   const S = G.S, R = S.res;
+  const clk = sc?.clock || { day: S.day, min: S.min, phase: 때of(S.min) };
   const place = G.places.get(S.place)?.이름 || S.place;
   const stat = (/** @type {string} */ k, /** @type {number} */ max) =>
     `<div class="stat"><div class="row"><span>${k}</span><span class="v">${S.st[k]} / ${max}</span></div><div class="meter">${Array.from({ length: max }, (_, i) => `<i class="${i < S.st[k] ? 'on' : ''}"></i>`).join('')}</div></div>`;
   const row = (/** @type {string} */ k, /** @type {string} */ v, dim = false) => `<div class="row${dim ? ' dim' : ''}"><span>${k}</span><span class="v">${v}</span></div>`;
-  const days = (/** @type {number} */ x, /** @type {number} */ per) => `${fmt(x)}${x > 0 && x / per < 1 ? '' : ''}`;
   const items = Object.entries(S.items).map(([id, n]) => {
     const it = G.items.get(id), inst = S.inst[id];
     const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}%`).join(', ')})` : '';
     return `<span class="item">${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
   }).join('');
   const 물합 = (/** @type {Record<string,number>} */ p) => p['마셔도 됨'] + p['끓여야 함'] + p.생활용;
-  // 물마다 들고 있는 양과 방에 둔 양을 나눠 보인다
+  // 물마다 휴대량과 방 보관량을 나눠 보인다
   const water = (/** @type {string} */ k, days = false) => {
     const c = R.물[k], h = R.방물[k], all = c + h;
-    const parts = [c > 0 ? `들고 ${fmt(c)}` : '', h > 0 ? `방 ${fmt(h)}` : ''].filter(Boolean).join(' · ');
-    return row(k, `${parts || '0'}L${days && all > 0 ? ` · ${fmt(all / 2)}일분` : ''}`, all === 0);
+    const parts = [c > 0 ? `휴대 ${fmt(c)}L` : '', h > 0 ? `방 ${fmt(h)}L` : ''].filter(Boolean).join(' · ');
+    return row(k, `${parts || '0L'}${days && all > 0 ? ` · ${fmt(all / 2)}일분` : ''}`, all === 0);
   };
   const abil = new Set(S.abil);
   const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.join(', ')})` : ''}`; }).join(', ');
   const rels = Object.entries(S.rel).filter(([k]) => !S.gone.includes(k)).map(([k, v]) => `<span>${esc(G.npcs.get(k)?.이름 || k)}: ${v}</span>`).join('');
   $('#side').innerHTML = `
     <h1>불이 꺼진 겨울</h1>
-    <div class="clock">${S.day}일차 · ${시각글(S.min)}</div>
-    <div class="dim">${때of(S.min)} · ${esc(place)} · ${G.w('날씨')}, ${G.w('기온')}</div>
+    <div class="clock">${clk.day}일차 · ${시각글(clk.min)}</div>
+    <div class="dim">${clk.phase} · ${esc(place)} · ${G.w('날씨')}, ${G.w('기온')}</div>
     <h2>몸</h2>${stat('추위', 3)}${stat('아픔', 3)}${stat('스트레스', 2)}
     ${G.S.sum && G.S.sum.평판 !== '모름' ? `<h2>평판</h2>${row('', G.S.sum.평판)}` : ''}
     <h2>물 (하루 2L)</h2>
     ${water('마셔도 됨', true)}
     ${water('끓여야 함')}
     ${water('생활용')}
-    ${row('들고 다니는 그릇', `${fmt(G.carried())} / ${fmt(G.capacity())}L`, G.capacity() === 0)}
-    ${row('방에 둔 그릇', `${fmt(물합(R.방물))} / ${fmt(G.homeCap())}L`, G.homeCap() === 0)}
+    ${row('휴대 용기', `${fmt(G.carried())} / ${fmt(G.capacity())}L`, G.capacity() === 0)}
+    ${row('방 보관 용기', `${fmt(물합(R.방물))} / ${fmt(G.homeCap())}L`, G.homeCap() === 0)}
     <h2>먹을 것 (하루 1일분)</h2>
     ${row('먹을 수 있음', `${fmt(G.total('먹을 것', ''))}일분`)}
     ${row('익혀야 함', `${fmt(R.먹을것['익혀야 함'])}일분`, R.먹을것['익혀야 함'] === 0)}
@@ -135,9 +136,31 @@ function side() {
   $('#restart').onclick = () => { save(); title(); };
 }
 
+function renderChoices(sc) {
+  if (sc.kind === 'move') {
+    /** @type {Map<string, {c:any, i:number}[]>} */
+    const groups = new Map();
+    let cancel = null;
+    sc.choices.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
+      if (!c.id) { cancel = { c, i }; return; }
+      const z = c.zone || '기타';
+      if (!groups.has(z)) groups.set(z, []);
+      groups.get(z).push({ c, i });
+    });
+    let html = '<div class="move-groups">';
+    for (const [z, list] of groups) {
+      html += `<div class="zone-group"><div class="zone-title">${esc(z)}</div><div class="move-grid">${list.map(({ c, i }) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div></div>`;
+    }
+    if (cancel) html += `<div class="choices move-cancel"><button data-i="${cancel.i}"><span>${esc(cancel.c.label)}</span></button></div>`;
+    html += '</div>';
+    return html;
+  }
+  return `<div class="choices" style="animation-delay:${0.15 * sc.text.length}s">${sc.choices.map((/** @type {any} */ c, /** @type {number} */ i) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span><span class="n">${i < 9 ? i + 1 : ''}</span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div>`;
+}
+
 function render() {
-  side();
   const sc = G.scene();
+  side(sc);
   // 지난 일은 접어 둔다. 펼치면 정해진 높이 안에서 스크롤되고, 본문은 늘 같은 자리에 있다
   const entry = (/** @type {any} */ h) => `<div class="entry"><b>${esc(h.title || '')}</b> ${h.text.map(esc).join(' ')} ${h.deltas.length ? `<span class="dim">(${h.deltas.map(esc).join(', ')})</span>` : ''}</div>`;
   const last = history[history.length - 1];
@@ -152,15 +175,16 @@ function render() {
     det.addEventListener('toggle', () => { logOpen = det.open; if (det.open) box.scrollTop = box.scrollHeight; });
   }
   $('#scene').innerHTML = `
-    <h3>${esc(sc.title || '')}</h3>
-    ${sc.text.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
-    ${sc.deltas.length ? `<div class="deltas">${sc.deltas.map(d => `<span class="${tone(d)}">${esc(d)}</span>`).join('')}</div>` : ''}
-    <div class="choices" style="animation-delay:${0.15 * sc.text.length}s">${sc.choices.map((c, i) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span><span class="n">${i < 9 ? i + 1 : ''}</span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div>`;
-  $('#scene').querySelectorAll('p').forEach((p, i) => { /** @type {HTMLElement} */ (p).style.animationDelay = `${i * 0.15}s`; });
+    <div class="scene-head"><h3>${esc(sc.title || '')}</h3>${sc.page ? `<span class="page">${esc(sc.page)}</span>` : ''}</div>
+    ${sc.text.filter(Boolean).map((/** @type {string} */ t) => `<p>${esc(t)}</p>`).join('')}
+    ${sc.quote ? `<blockquote class="quote">${esc(sc.quote)}</blockquote>` : ''}
+    ${sc.deltas.length ? `<div class="deltas">${sc.deltas.map((/** @type {string} */ d) => `<span class="${tone(d)}">${esc(d)}</span>`).join('')}</div>` : ''}
+    ${renderChoices(sc)}`;
+  $('#scene').querySelectorAll('p').forEach((p, i) => { /** @type {HTMLElement} */ (p).style.animationDelay = `${i * 0.12}s`; });
   $('#scene').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const i = Number(/** @type {HTMLElement} */ (b).dataset.i);
     if (sc.kind === 'ending') { localStorage.removeItem(SAVE); title(); return; }
-    if ((sc.kind === 'event' || sc.kind === 'result') && !(sc.kind === 'event' && sc.choices[i].label === '계속' && !sc.deltas.length)) history.push({ title: sc.title, text: sc.kind === 'result' ? sc.text : [`→ ${sc.choices[i].label}`], deltas: sc.deltas });
+    if ((sc.kind === 'event' || sc.kind === 'result') && !(sc.kind === 'event' && sc.choices[i].label === '계속' && !sc.deltas.length)) history.push({ title: sc.title, text: sc.kind === 'result' ? [...sc.text, ...(sc.quote ? [sc.quote] : [])] : [`→ ${sc.choices[i].label}`], deltas: sc.deltas });
     G.choose(i);
     save();
     render();
@@ -170,6 +194,11 @@ function render() {
 
 document.addEventListener('keydown', ev => {
   if ($('#app').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key === 'Enter') {
+    const btns = $('#scene').querySelectorAll('button');
+    if (btns.length === 1) { ev.preventDefault(); /** @type {HTMLButtonElement} */ (btns[0]).click(); }
+    return;
+  }
   const n = Number(ev.key);
   if (n >= 1 && n <= 9) /** @type {HTMLButtonElement|undefined} */ ($('#scene').querySelectorAll('.choices button')[n - 1])?.click();
 });
