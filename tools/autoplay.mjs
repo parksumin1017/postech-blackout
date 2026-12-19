@@ -27,7 +27,8 @@ export function pickCareful(G, sc) {
     return (good[Math.floor(Math.random() * good.length)] || ok[0]).i;
   }
   if (sc.kind === 'move') {
-    const target = S._goal;
+    const target = S._goal && G.hasActivityToday(S._goal) ? S._goal : null;
+    if (!target) S._goal = null;
     const t = ok.find(x => x.c.id === target);
     if (t) return t.i;
     if (target) {
@@ -107,7 +108,7 @@ export function pickCareful(G, sc) {
   if (late) goal = (G.w('대피소.D-06') === '열림' && S.day >= 8) ? 'D-06' : 'DM-09';
   else if (G.w('대피소.D-06.배급') === '시작됨' && !(S.last['p.ration'] === S.day)) goal = 'D-06';
   else if (drink + raw < 8) goal = G.places.get('M-14') && G.test({ 기억: '나.앎.저수조' }) && G.w('저수조.M-14') !== '빔' ? 'M-14' : 'O-pond';
-  else if (G.total('연료', '땔감') < 3 && !G.hasBurner()) goal = 'M-15';
+  else if (G.total('연료', '땔감') < 3 && !G.hasBurner() && G.hasActivityToday('M-15')) goal = 'M-15';
   else if ((raw >= 1 || rice >= 1) && !G.hasPot()) goal = G.w('대피소.D-06') === '열림' ? 'D-06' : G.w('가스.도시') === '있음' ? 'D-01' : 'DM-09';
   else if (food < 3) goal = ['D-01', 'M-06', 'S-01', 'DM-09'][Math.floor(Math.random() * 4)];
   else goal = ['O-pond', 'D-01', 'DM-09', 'M-15'][Math.floor(Math.random() * 4)];
@@ -122,7 +123,7 @@ export function pickCareful(G, sc) {
     if (x) { S._tried = `${stamp}:${x.c.label}`; return x.i; }
     if (late && has('잔다')) return has('잔다').i;
     if (late && grp('rest')) return grp('rest').i;
-    const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건));
+    const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건) && G.hasActivityToday(p));
     S._goal = others[Math.floor(Math.random() * others.length)];
     return (ok.find(x => x.c.id === '@move') || nextPage() || ok[0]).i;
   }

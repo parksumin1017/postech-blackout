@@ -401,7 +401,7 @@ export class Game {
     if (c.아님) return !this.test(c.아님);
     const cmp = (/** @type {number} */ v) => (c.이상 === undefined || v >= c.이상) && (c.이하 === undefined || v <= c.이하);
     if (c.일차) return S.day >= c.일차[0] && S.day <= c.일차[1];
-    if (c.때) return [].concat(c.때).includes(/** @type {never} */ (때of(S.min)));
+    if (c.때) return this.ignorePhase ? true : [].concat(c.때).includes(/** @type {never} */ (때of(S.min)));
     if (c.여기) return wild(c.여기, S.place);
     if (c.능력) return this.abilities().has(c.능력);
     if (c.내능력) return this.abilities(true).has(c.내능력);
@@ -776,10 +776,41 @@ export class Game {
     }
     return this.D._nearest.get(id) || null;
   }
-  /** 현재 위치에서 실제 도보 거리순으로 가까운 장소 목록(최대 8곳 + 이곳이 가장 가까운 이웃인 외곽 장소) @param {string} here */
+  /** 오늘 이 장소에서 할 수 있는 고유 행동이나 머묾 사건이 있는지 확인한다 @param {string} placeId */
+  hasActivityToday(placeId) {
+    const S = this.S;
+    if (placeId === S.home) return true;
+    for (const ax of Object.values(AXES)) if (ax.hub === placeId) return true;
+    const origPlace = S.place, origNoRoll = this.noRoll, origIgnorePhase = this.ignorePhase;
+    S.place = placeId;
+    this.noRoll = true;
+    this.ignorePhase = true;
+    try {
+      const dead = (/** @type {any} */ a) => (a.결과 || []).some((/** @type {any} */ r) => r.사건 && !r.조건 && !this.canFire(this.events.get(r.사건)));
+      for (const a of this.D.actions.행동) {
+        if (a.어디서 === '*' || !a.어디서.includes(placeId) || a.id.startsWith('any.')) continue;
+        if (a.조사 && S.mem.includes(`나.조사.${a.조사}`)) continue;
+        if (!this.test(a.보임) || dead(a)) continue;
+        // 남은개수가 0이면 더 이상 할 수 없는 파밍 행동은 제외한다
+        if (a.조건?.세계 && String(a.조건.세계).endsWith('.남은개수') && !this.test(a.조건)) continue;
+        return true;
+      }
+      for (const e of this.D.events) {
+        if (e.발동 !== '머묾' || !e.조건) continue;
+        if (!JSON.stringify(e.조건).includes(`"${placeId}"`)) continue;
+        if (this.canFire(e)) return true;
+      }
+      return false;
+    } finally {
+      S.place = origPlace;
+      this.noRoll = origNoRoll;
+      this.ignorePhase = origIgnorePhase;
+    }
+  }
+  /** 현재 위치에서 실제 도보 거리순으로 가까운 장소 목록(오늘 사건·행동이 있는 곳만, 최대 8곳) @param {string} here */
   nearbyPlaces(here, limit = 8) {
     const avail = [...this.places.values()]
-      .filter(p => p.id !== here && this.test(p.조건))
+      .filter(p => p.id !== here && this.test(p.조건) && this.hasActivityToday(p.id))
       .map(p => ({ p, raw: this.map.route(here, p.id)?.minutes ?? 999, m: this.travelMinutes(here, p.id) }))
       .sort((a, b) => a.raw - b.raw);
     const out = avail.slice(0, limit);
