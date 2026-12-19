@@ -110,8 +110,9 @@ function side(sc) {
     const parts = [c > 0 ? `휴대 ${fmt(c)}L` : '', h > 0 ? `방 ${fmt(h)}L` : ''].filter(Boolean).join(' · ');
     return row(k, `${parts || '0L'}${days && all > 0 ? ` · ${fmt(all / 2)}일분` : ''}`, all === 0);
   };
+  const abilLabel = (/** @type {string} */ a) => ({ '시내 길': '포항 시내 지리', '캠퍼스 안쪽': '캠퍼스 내부 지리' }[a] || a);
   const abil = new Set(S.abil);
-  const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.join(', ')})` : ''}`; }).join(', ');
+  const withs = S.with.map(x => { const n = G.npcs.get(x); return `${n.이름}${n.능력?.length ? ` (${n.능력.map(abilLabel).join(', ')})` : ''}`; }).join(', ');
   const rels = Object.entries(S.rel).filter(([k]) => !S.gone.includes(k)).map(([k, v]) => `<span>${esc(G.npcs.get(k)?.이름 || k)}: ${v}</span>`).join('');
   $('#side').innerHTML = `
     <h1>불이 꺼진 겨울</h1>
@@ -135,7 +136,7 @@ function side(sc) {
     ${R.연료.에탄올 || G.hasStove() ? row('에탄올', `${fmt(R.연료.에탄올)}L`, R.연료.에탄올 === 0) : ''}
     ${R.현금 ? `<h2>현금</h2>${row('', `${Math.round(R.현금).toLocaleString('ko-KR')}원`)}` : ''}
     <h2>가진 것</h2><div class="tags">${items || '<span class="dim">아직 모른다</span>'}</div>
-    ${abil.size ? `<h2>할 줄 아는 것</h2><div class="tags">${[...abil].map(a => `<span class="abil">${esc(a)}</span>`).join('')}</div>` : ''}
+    ${abil.size ? `<h2>특기와 지식</h2><div class="tags">${[...abil].map(a => `<span class="abil">${esc(abilLabel(a))}</span>`).join('')}</div>` : ''}
     ${withs ? `<h2>함께</h2><div>${esc(withs)}</div>` : ''}
     ${rels ? `<h2>아는 사람</h2><div class="tags">${rels}</div>` : ''}
     <div class="tools"><button id="restart">처음 화면</button></div>`;
