@@ -297,6 +297,7 @@ export class Game {
     if (it.담음) {
       let 양 = 0;
       for (let i = 0; i < n; i++) 양 += rollRange(S, it.담음.양);
+      if (it.담음.자원 === '현금') 양 = Math.max(1000, Math.round(양 / 1000) * 1000);
       const 표시 = (it.담음.표시 || [])[0];
       const d = this.addRes(it.담음.자원, 표시, 양);
       if (d > 0) out.push(this.resText(it.담음.자원, 표시, d));

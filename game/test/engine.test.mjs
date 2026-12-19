@@ -340,6 +340,10 @@ test('담음이 없는 소모품(해열진통제·담배·정수 알약)은 얻�
   assert.equal(G.S.items.cigarettes, 1);
   assert.equal(G.S.items.purify_tablets, 1);
   assert.equal(G.S.items.snacks, undefined);
+  G.S.res.현금 = 0;
+  G.gain('cash_small');
+  assert.equal(G.S.res.현금 % 1000, 0);
+  assert.ok(G.S.res.현금 >= 5000);
 });
 
 test('하루 기운이 다 떨어지면 낮에도 거점에서 일찍 잠자리에 들 수 있고, 바깥에선 기숙사로 돌아갈 수 있다', () => {
