@@ -330,10 +330,11 @@ export class Game {
     return this.abilities().has('불 피우기');
   }
   hasBurner() { return !!this.S.items.burner || this.S.with.includes('amar'); }
-  /** 지곡회관 주방(가스가 들어오는 동안)과 대피소 취사장(열린 뒤)은 솥과 불이 있다 */
+  /** 지곡회관 주방과 대피소 취사장은 도시가스가 들어오는 동안 솥과 불이 있다 */
   kitchenHere() {
     const p = this.S.place;
-    return (p === 'D-01' && this.w('가스.도시') === '있음') || (p === 'D-06' && this.w('대피소.D-06') === '열림');
+    if (this.w('가스.도시') !== '있음') return false;
+    return p === 'D-01' || (p === 'D-06' && this.w('대피소.D-06') === '열림');
   }
   hasPot() { return !!this.S.items.pot || this.S.with.includes('amar') || this.kitchenHere(); }
   /** 알코올 스토브: 에탄올 1L로 한 시간쯤 끓인다 */
@@ -1083,11 +1084,16 @@ export class Game {
     const why = [];
     if (firstNight && where === '내 방') why.push('방에는 아직 난방의 온기가 남아 있다');
     if (where === '바깥') { cold = 2; why.push('찬 바람을 그대로 맞으며 밤을 보냈다'); }
-    if (where === '대피소') { cold = 0; why.push('대피소는 사람이 많아 공기가 조금 덜 차다'); }
+    if (where === '대피소') {
+      const warmShelter = this.warmth(false);
+      if (this.w('기온') === '풀림') { cold = -1; why.push('날이 조금 풀려 대피소 안이 한결 덜 차다'); }
+      else if (this.w('기온') === '영하' && warmShelter < 2 && rand(S) < 0.2) { cold = 1; why.push('대피소 높은 천장 아래 영하의 냉기가 바닥으로 가라앉는다'); }
+      else { cold = 0; why.push('대피소는 사람이 많아 공기가 조금 덜 차다'); }
+    }
     if (where === '차 안') { cold = -1; why.push('히터 바람이 밤새 발끝을 데웠다'); if (rand(S) < 0.3) S.queue.push('c03.D3'); }
-    if (!firstNight && where !== '차 안') {
+    if (!firstNight && where !== '차 안' && where !== '대피소') {
       if (this.w('기온') === '풀림') { cold -= 1; why.push('밤기온이 조금 풀렸다'); }
-      if (this.w('기온') === '영하' && where !== '대피소' && where !== '차 안') why.push(where === '바깥' ? '영하의 밤, 땅에서 올라오는 냉기가 뼛속까지 스민다' : '영하의 밤, 냉기가 벽을 타고 스민다');
+      if (this.w('기온') === '영하') why.push(where === '바깥' ? '영하의 밤, 땅에서 올라오는 냉기가 뼛속까지 스민다' : '영하의 밤, 냉기가 벽을 타고 스민다');
       const warm = this.warmth(where === '내 방');
       const bedding = where === '내 방' && Object.keys(S.items).some(id => this.stays(id) && this.items.get(id)?.쓰임?.보온성);
       if (warm >= 5) { cold -= 2; why.push(bedding ? '옷과 이불을 겹겹이 덮어 몸을 지켰다' : '가진 옷을 겹겹이 껴입어 몸을 지켰다'); }
@@ -1100,11 +1106,17 @@ export class Game {
     const together = people.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
     if (together) { cold -= 1; why.push(people.length ? `${와과(people.map(x => this.npcs.get(x).이름).join(', '))} 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
     for (const n of pets) why.push(`${이가(n.이름)} 품에 파고들어 밤새 가르릉거렸다`);
-    if (where === '대피소' && this.w('대피소.D-06.병') === '유행' && rand(S) < 0.2) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 120 });
+    if (where === '대피소') {
+      const sickP = this.w('대피소.D-06.병') === '유행' ? 0.22 : (S.day >= 15 ? 0.06 : 0);
+      if (sickP && rand(S) < sickP) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 120 });
+    }
     if (why.length) text.push(`${why.join('. ')}.`);
     deltas.push(...this.addState('추위', cold));
+    if (!firstNight && S.st.추위 >= 2 && this.w('기온') === '영하' && rand(S) < 0.08) {
+      S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 60 });
+    }
     // 5. 회복과 마음
-    if (S.st.아픔 > 0 && need <= 0.5 && food <= 0.5 && S.st.추위 <= 1 && rand(S) < 0.35) { text.push('푹 자고 나니 몸이 한결 가볍다.'); deltas.push(...this.addState('아픔', -1)); }
+    if (S.st.아픔 > 0 && need <= 0.5 && food <= 0.5 && S.st.추위 <= 1 && rand(S) < 0.22) { text.push('푹 자고 나니 몸이 한결 가볍다.'); deltas.push(...this.addState('아픔', -1)); }
     if (S.st.스트레스 > 0 && (together || pets.length) && food <= 0.5 && rand(S) < 0.35) { text.push('곁에서 들리는 숨소리에 마음이 조금 놓인다.'); deltas.push(...this.addState('스트레스', -1)); }
     if (!together && !pets.length && S.day >= 3 && rand(S) < 0.2) { text.push('혼자 누워 있으니 잡생각이 꼬리를 문다. 집은 무사할까.'); deltas.push(...this.addState('스트레스', 1)); }
     // 다음 날
