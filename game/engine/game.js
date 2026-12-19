@@ -8,6 +8,14 @@ import { makeMap } from './map.js';
 
 export const 판 = 1;
 const DAY_START = 8 * 60;
+export const AXES = {
+  지곡: { hub: 'O-pond', toward: '지곡·기숙사 쪽으로 간다', adj: ['공학관', '체육', '청암'] },
+  체육: { hub: 'D-06', toward: '체육관·뒷산 쪽으로 간다', adj: ['지곡', '공학관', '실험동'] },
+  공학관: { hub: 'M-06', toward: '공학관·학생회관 쪽으로 간다', adj: ['지곡', '체육', '청암', '실험동'] },
+  청암: { hub: 'S-01', toward: '청암·노벨동산 쪽으로 간다', adj: ['지곡', '공학관', '정문'] },
+  실험동: { hub: 'E-09', toward: '실험동 쪽으로 간다', adj: ['체육', '공학관'] },
+  정문: { hub: 'X-main', toward: '정문·바깥 쪽으로 간다', adj: ['청암', '공학관'] },
+};
 export const START_PLACES = ['DM-09', 'E-09', 'S-01', 'D-01', 'M-06'];
 export const START_INTROS = {
   'DM-09': [
@@ -691,33 +699,37 @@ export class Game {
       });
       return { kind: 'event', title: e.제목, text: this.body(e), deltas: S.evDeltas || [], choices };
     }
-    if (S.ui === 'move' || (typeof S.ui === 'string' && S.ui.startsWith('move:'))) {
+    if (S.ui === 'move' || S.ui === 'move:local') {
       const here = S.place;
-      const avail = [...this.places.values()]
-        .filter(p => p.id !== here && this.test(p.조건))
+      const curAxis = /** @type {keyof typeof AXES} */ (this.places.get(here)?.구역 || '지곡');
+      const axis = AXES[curAxis] || AXES.지곡;
+      const local = [...this.places.values()]
+        .filter(p => p.id !== here && (p.구역 || '지곡') === curAxis && this.test(p.조건))
         .map(p => ({ p, raw: this.map.route(here, p.id)?.minutes ?? 999, m: this.travelMinutes(here, p.id) }))
         .sort((a, b) => a.raw - b.raw);
-      const n = avail.length;
-      const c1 = Math.ceil(n / 3), c2 = Math.ceil((n * 2) / 3);
-      const bands = [
-        { key: 'near', label: '가까운 곳', list: avail.slice(0, c1) },
-        { key: 'mid', label: '조금 떨어진 곳', list: avail.slice(c1, c2) },
-        { key: 'far', label: '먼 곳', list: avail.slice(c2) },
-      ].filter(b => b.list.length);
       if (S.ui === 'move') {
-        const ch = bands.map(b => {
-          const preview = b.list.slice(0, 2).map(x => x.p.이름).join(', ');
-          const enabled = b.list.some(x => x.m !== null);
-          return { label: b.label, enabled, hint: `${preview} 등 ${b.list.length}곳`, id: `@band:${b.key}` };
-        });
+        const ch = [];
+        if (local.length) {
+          const preview = local.slice(0, 2).map(x => x.p.이름).join(', ');
+          ch.push({ label: '근처 장소로 간다', enabled: local.some(x => x.m !== null), hint: `${preview}${local.length > 2 ? ` 등 ${local.length}곳` : ''}`, id: '@local' });
+        }
+        for (const ak of axis.adj) {
+          const targetAxis = AXES[/** @type {keyof typeof AXES} */ (ak)];
+          if (!targetAxis) continue;
+          const m = this.travelMinutes(here, targetAxis.hub);
+          ch.push({ label: targetAxis.toward, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: targetAxis.hub, axis: ak });
+        }
+        if (curAxis !== '지곡' && here !== S.home) {
+          const hm = this.travelMinutes(here, S.home);
+          const hName = this.places.get(S.home)?.이름 || '기숙사';
+          ch.push({ label: `${hName}으로 돌아간다`, enabled: hm !== null, hint: hm === null ? '갈 수 없다' : this.roughTime(hm), id: S.home });
+        }
         ch.push({ label: '그만둔다', enabled: true, hint: '', id: '' });
-        return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다. 가까운 순으로 묶었다.`], deltas: [], choices: ch };
+        return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
       }
-      const key = S.ui.slice(5);
-      const band = bands.find(b => b.key === key) || bands[0];
-      const ch = band.list.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id }));
-      ch.push({ label: '거리 다시 고르기', enabled: true, hint: '', id: '@move' });
-      return { kind: 'move', title: `어디로 갈까 — ${band.label}`, text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
+      const ch = local.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id }));
+      ch.push({ label: '방향 다시 고르기', enabled: true, hint: '', id: '@move' });
+      return { kind: 'move', title: '근처 장소', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
     }
     return this.hub();
   }
@@ -736,6 +748,7 @@ export class Game {
     if ('물자리' in c) return '물을 담을 데가 없다';
     if ('용기' in c) return '물을 담을 그릇이 없다';
     if (c.때) return `${[].concat(c.때).join('이나 ')}에만 할 수 있다`;
+    if (c.세계 && String(c.세계).endsWith('.남은개수')) return '더는 쓸 만한 게 남아 있지 않다';
     if (c.모두) return c.모두.filter((/** @type {any} */ x) => !this.test(x)).map((/** @type {any} */ x) => this.needText(x))[0] || '';
     return '지금은 할 수 없다';
   }
@@ -914,7 +927,7 @@ export class Game {
       return;
     }
     if (sc.kind === 'move') {
-      if (typeof c.id === 'string' && c.id.startsWith('@band:')) { S.ui = `move:${c.id.slice(6)}`; return; }
+      if (c.id === '@local') { S.ui = 'move:local'; return; }
       if (c.id === '@move') { S.ui = 'move'; return; }
       S.ui = 'hub';
       if (c.id) this.travel(c.id);

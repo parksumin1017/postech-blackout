@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadData } from '../game/data_files.js';
-import { Game } from '../game/engine/game.js';
+import { Game, AXES } from '../game/engine/game.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const readJson = async (/** @type {string} */ p) => JSON.parse(await readFile(join(root, p), 'utf-8'));
@@ -28,16 +28,23 @@ export function pickCareful(G, sc) {
     const target = S._goal;
     const t = ok.find(x => x.c.id === target);
     if (t) return t.i;
-    if (target && ok.some(x => String(x.c.id).startsWith('@band:'))) {
-      const avail = [...G.places.values()].filter(p => p.id !== S.place && G.test(p.조건))
-        .map(p => ({ id: p.id, raw: G.map.route(S.place, p.id)?.minutes ?? 999 }))
-        .sort((a, b) => a.raw - b.raw);
-      const idx = avail.findIndex(x => x.id === target);
-      if (idx >= 0) {
-        const c1 = Math.ceil(avail.length / 3), c2 = Math.ceil((avail.length * 2) / 3);
-        const key = idx < c1 ? 'near' : idx < c2 ? 'mid' : 'far';
-        const b = ok.find(x => x.c.id === `@band:${key}`);
-        if (b) return b.i;
+    if (target) {
+      const curAx = G.places.get(S.place)?.구역 || '지곡';
+      const tgtAx = G.places.get(target)?.구역 || '지곡';
+      if (curAx === tgtAx) {
+        const loc = ok.find(x => x.c.id === '@local');
+        if (loc) return loc.i;
+      } else {
+        // BFS on AXES to find next hop axis
+        const q = [[curAx]], seen = new Set([curAx]);
+        let nextAx = null;
+        while (q.length) {
+          const path = q.shift(), u = path[path.length - 1];
+          if (u === tgtAx) { nextAx = path[1]; break; }
+          for (const v of (AXES[u]?.adj || [])) if (!seen.has(v)) { seen.add(v); q.push([...path, v]); }
+        }
+        const hop = nextAx && ok.find(x => x.c.axis === nextAx);
+        if (hop) return hop.i;
       }
     }
     return ok[ok.length - 1].i;
