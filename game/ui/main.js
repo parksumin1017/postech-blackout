@@ -8,7 +8,7 @@ const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.quer
 const esc = (/** @type {string} */ s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] || c);
 const fmt = (/** @type {number} */ x) => String(Math.round(x * 10) / 10);
 
-const D = await loadData(async p => (await fetch(`../${p}`)).json());
+const D = await loadData(async p => (await fetch(`../${p}`, { cache: 'no-cache' })).json());
 /** @type {Game} */
 let G;
 /** @type {{title:string, text:string[], deltas:string[]}[]} */

@@ -1,0 +1,44 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: ["master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare static site with cache-busting
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r game data _site/
+          rm -rf _site/game/test
+          VER="${GITHUB_SHA::8}"
+          sed -i "s|ui/style.css|ui/style.css?v=${VER}|g; s|ui/main.js|ui/main.js?v=${VER}|g" _site/game/index.html
+          sed -i "s|\.\./data_files.js|../data_files.js?v=${VER}|g; s|\.\./engine/game.js|../engine/game.js?v=${VER}|g" _site/game/ui/main.js
+          sed -i "s|\./rng.js|./rng.js?v=${VER}|g; s|\./map.js|./map.js?v=${VER}|g" _site/game/engine/game.js
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
