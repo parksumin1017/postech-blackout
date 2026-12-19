@@ -796,7 +796,7 @@ export class Game {
         return true;
       }
       for (const e of this.D.events) {
-        if (e.발동 !== '머묾' || !e.조건) continue;
+        if (e.발동 !== '머묾' || !e.조건 || e.id === 'c02.card_unlock') continue;
         if (!JSON.stringify(e.조건).includes(`"${placeId}"`)) continue;
         if (this.canFire(e)) return true;
       }
