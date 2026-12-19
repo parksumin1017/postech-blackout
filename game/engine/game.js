@@ -98,7 +98,8 @@ export class Game {
       traits: /** @type {string[]} */ ([]),
       world: { ...D.world.값 },
       mem: /** @type {string[]} */ ([]),
-      rel: /** @type {Record<string,string>} */ ({}),
+      // 같은 과 동기(민재)와 연구참여 사수(지현 선배)는 정전 전부터 이미 아는 사이다
+      rel: /** @type {Record<string,string>} */ ({ minjae: '얼굴만 앎', jihyun: '얼굴만 앎' }),
       with: /** @type {string[]} */ ([]),
       gone: /** @type {string[]} */ ([]),
       count: /** @type {Record<string,number>} */ ({}),
