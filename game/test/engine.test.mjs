@@ -138,3 +138,83 @@ test('차에서 자면 추위가 오르지 않고, 이불 문장이 나오지 �
   assert.ok(G.S.st.추위 <= 1);
   assert.ok(!sc.text.join(' ').includes('이불'));
 });
+
+/** 줄과 결과를 비우고 hub로 둔다 @param {any} G */
+function hubAt(G, place, day, min) {
+  G.S.queue = []; G.S.result = null; G.S.ui = 'hub'; G.S.place = place; G.S.day = day; G.S.min = min;
+}
+/** 선택지를 문구로 고른다 @param {any} G @param {string} label */
+function pick(G, label) {
+  const i = G.scene().choices.findIndex((/** @type {any} */ c) => c.label.startsWith(label));
+  assert.ok(i >= 0, `선택지 없음: ${label} / ${G.scene().choices.map((/** @type {any} */ c) => c.label).join(', ')}`);
+  G.choose(i);
+}
+
+test('묶음 04: 랩 연락에 가면 화학관에 있고, 랩 행동과 랩에서 지내기가 열린다', () => {
+  const G = Game.create(D, 21);
+  hubAt(G, 'DM-09', 1, 8 * 60);
+  G.S.sched = G.S.sched.filter(x => x.ev === 'c04.1'); G.S.sched[0].min = 8 * 60;
+  G.flushDue();
+  assert.equal(G.scene().title, '랩에서 온 연락');
+  pick(G, '간다');
+  assert.equal(G.S.place, 'E-09');
+  assert.equal(G.S.rel.jihyun, '고마워함');
+  assert.ok((G.S.items.empty_can || 0) >= 2);
+  G.S.result = null;
+  assert.ok(G.hubActions().some((/** @type {any} */ a) => a.id === 'lab.visit'));
+  G.S.min = 20 * 60;
+  assert.ok(G.hubActions().some((/** @type {any} */ a) => a.id === 'lab.sleep'));
+});
+
+test('묶음 04: 에탄올과 빈 캔으로 알코올 스토브를 만들면 불이 된다', () => {
+  const G = Game.create(D, 22);
+  hubAt(G, 'E-09', 30, 10 * 60);
+  G.S.items = { empty_can: 4, pot: 1 }; G.S.res.연료.가스 = 0;
+  G.apply([{ 자원: '연료', 표시: '에탄올', 더함: 2 }, { 사건: 'c04.6' }]);
+  assert.equal(G.scene().title, '알코올 스토브');
+  for (let k = 0; k < 6 && !G.S.items.alcohol_stove; k++) {
+    G.S.result = null; G.S.queue = ['c04.6']; G.S.items.empty_can = 4; pick(G, '만들어 본다');
+  }
+  assert.ok(G.S.items.alcohol_stove);
+  assert.equal(G.fireHere(), '에탄올');
+  G.apply([{ 자원: '물', 표시: '끓여야 함', 더함: 1 }]);
+  G.S.items.tumbler = 1;
+  const d = G.apply([{ 끓이기: 1 }]);
+  assert.ok(d.some(x => x.startsWith('에탄올 −')));
+});
+
+test('묶음 04: 효자시장은 날짜에 따라 바뀌고, 트럭을 타면 떠나는 엔딩에 함께 간 사람이 나온다', () => {
+  const G = Game.create(D, 23);
+  hubAt(G, 'X-main', 22, 10 * 60);
+  G.S.sched = G.S.sched.filter(x => x.day >= 22);
+  G.setW('시장.효자', '물물교환');
+  G.S.items.cigarettes = 1;
+  const a = G.hubActions().find((/** @type {any} */ x) => x.id === 'gate.market');
+  assert.ok(a);
+  G.choose(G.scene().choices.findIndex((/** @type {any} */ c) => c.id === 'gate.market'));
+  assert.equal(G.scene().title, '효자시장');
+  assert.ok(G.scene().text.some((/** @type {string} */ t) => t.includes('돗자리')));
+  const raw = G.S.res.먹을것['익혀야 함'];
+  pick(G, '담배 한 갑을');
+  assert.ok(G.S.res.먹을것['익혀야 함'] > raw);
+  assert.ok(!G.S.items.cigarettes);
+  hubAt(G, 'X-main', 22, 12 * 60);
+  G.S.with = ['minjae'];
+  G.S.queue = ['c04.11'];
+  pick(G, '탄다');
+  G.S.result = null;
+  const end = G.scene();
+  assert.equal(end.kind, 'ending');
+  assert.equal(end.title, '시내 구호소로');
+  assert.ok(end.text.some((/** @type {string} */ t) => t.includes('민재도 함께였다')));
+});
+
+test('묶음 04: 랩 소파에서 지내면 지현 선배와 함께 자는 것으로 친다', () => {
+  const G = Game.create(D, 24);
+  hubAt(G, 'E-09', 3, 21 * 60);
+  G.S.rel.jihyun = '얼굴만 앎';
+  G.choose(G.scene().choices.findIndex((/** @type {any} */ c) => c.id === 'lab.sleep'));
+  G.S.result = null;
+  G.sleep(false);
+  assert.ok(G.scene().text.some((/** @type {string} */ t) => t.includes('지현 선배와 등을 맞대고')));
+});

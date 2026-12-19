@@ -124,6 +124,7 @@ function side() {
     <h2>연료</h2>
     ${row('가스', `${fmt(R.연료.가스)}시간`, R.연료.가스 === 0)}
     ${row('땔감', `${fmt(R.연료.땔감)}시간`, R.연료.땔감 === 0)}
+    ${R.연료.에탄올 || G.hasStove() ? row('에탄올', `${fmt(R.연료.에탄올)}L`, R.연료.에탄올 === 0) : ''}
     ${R.현금 ? `<h2>현금</h2>${row('', `${Math.round(R.현금).toLocaleString('ko-KR')}원`)}` : ''}
     <h2>가진 것</h2><div class="tags">${items || '<span class="dim">아직 모른다</span>'}</div>
     ${abil.size ? `<h2>할 줄 아는 것</h2><div class="tags">${[...abil].map(a => `<span class="abil">${esc(a)}</span>`).join('')}</div>` : ''}

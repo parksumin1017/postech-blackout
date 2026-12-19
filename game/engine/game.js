@@ -42,6 +42,9 @@ export class Game {
     this.D = D;
     this.S = S;
     S.res.방물 ||= { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }; // 이전 저장
+    S.res.연료.에탄올 ??= 0; // 이전 저장
+    /** 줄에 넣은 사건을 다시 볼 때 확률을 또 굴리지 않는다 */
+    this.noRoll = false;
     this.map = makeMap(D.graph);
     this.items = new Map(D.items.물건.map((/** @type {any} */ i) => [i.id, i]));
     this.traits = new Map(D.traits.성향.map((/** @type {any} */ t) => [t.id, t]));
@@ -59,7 +62,7 @@ export class Game {
       day: D.world.시작.일차, min: 19 * 60 + 10,
       place: 'DM-09', home: 'DM-09',
       st: { 추위: 0, 아픔: 0, 스트레스: 0 },
-      res: { 물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 방물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 먹을것: { '': 0, '익혀야 함': 0 }, 상함: /** @type {{양:number,날:number}[]} */ ([]), 연료: { 가스: 0, 땔감: 0 }, 전기: 0, 현금: 0 },
+      res: { 물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 방물: { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }, 먹을것: { '': 0, '익혀야 함': 0 }, 상함: /** @type {{양:number,날:number}[]} */ ([]), 연료: { 가스: 0, 땔감: 0, 에탄올: 0 }, 전기: 0, 현금: 0 },
       items: /** @type {Record<string,number>} */ ({}),
       inst: /** @type {Record<string,number[]>} */ ({}),
       hidden: /** @type {Record<string,{물건?:string,수?:number,성향?:string}[]>} */ ({}),
@@ -146,7 +149,7 @@ export class Game {
       if (표시 === '') return R.먹을것[''] + 상함;
       return R.먹을것[''] + R.먹을것['익혀야 함'] + 상함;
     }
-    if (r === '연료') return 표시 ? R.연료[표시] : R.연료.가스 + R.연료.땔감;
+    if (r === '연료') return 표시 ? R.연료[표시] : R.연료.가스 + R.연료.땔감 + R.연료.에탄올;
     if (r === '전기') return R.전기;
     if (r === '현금') return R.현금;
     return 0;
@@ -176,7 +179,7 @@ export class Game {
       const k = 표시 === '익혀야 함' ? '익혀야 함' : '';
       const d = clamp(R.먹을것[k]); R.먹을것[k] += d; return d;
     }
-    if (r === '연료') { const k = 표시 === '땔감' ? '땔감' : '가스'; const d = clamp(R.연료[k]); R.연료[k] += d; return d; }
+    if (r === '연료') { const k = 표시 === '땔감' || 표시 === '에탄올' ? 표시 : '가스'; const d = clamp(R.연료[k]); R.연료[k] += d; return d; }
     if (r === '전기') { const d = clamp(R.전기); R.전기 += d; return d; }
     if (r === '현금') { const d = clamp(R.현금); R.현금 += d; return d; }
     return 0;
@@ -298,11 +301,14 @@ export class Game {
     return (p === 'D-01' && this.w('가스.도시') === '있음') || (p === 'D-06' && this.w('대피소.D-06') === '열림');
   }
   hasPot() { return !!this.S.items.pot || this.S.with.includes('amar') || this.kitchenHere(); }
-  /** 지금 이 자리에서 쓸 수 있는 불: '주방' | '가스' | '땔감' | null */
+  /** 알코올 스토브: 에탄올 1L로 한 시간쯤 끓인다 */
+  hasStove() { return Object.keys(this.S.items).some(id => this.items.get(id)?.쓰임?.['알코올 불']); }
+  /** 지금 이 자리에서 쓸 수 있는 불: '주방' | '가스' | '에탄올' | '땔감' | null */
   fireHere(need = 0.2) {
     const S = this.S, pl = this.places.get(S.place);
     if (this.kitchenHere()) return '주방';
     if (this.hasBurner() && S.res.연료.가스 >= need) return '가스';
+    if (this.hasStove() && S.res.연료.에탄올 >= need) return '에탄올';
     if (pl?.불 && S.res.연료.땔감 >= need && this.hasSpark()) return '땔감';
     return null;
   }
@@ -310,6 +316,7 @@ export class Game {
   burn(h) {
     const S = this.S, kind = this.fireHere(h), out = [];
     if (kind === '가스') { this.addRes('연료', '가스', -h); out.push(this.resText('연료', '가스', -h)); }
+    if (kind === '에탄올') { this.addRes('연료', '에탄올', -h); out.push(this.resText('연료', '에탄올', -h)); }
     if (kind === '땔감') {
       this.addRes('연료', '땔감', -h); out.push(this.resText('연료', '땔감', -h));
       if (!this.abilities().has('불 피우기')) {
@@ -358,7 +365,7 @@ export class Game {
       if ('아님값' in c) return ![].concat(c.아님값).includes(/** @type {never} */ (v));
       return cmp(Number(v) || 0);
     }
-    if (c.확률 !== undefined) return rand(S) < c.확률;
+    if (c.확률 !== undefined) return this.noRoll || rand(S) < c.확률;
     if (c.물건) return cmp(S.items[c.물건] || 0) && (c.이상 !== undefined || (S.items[c.물건] || 0) > 0);
     if (c.쓰임) {
       if (c.쓰임 === '불씨') return this.hasSpark();
@@ -390,7 +397,7 @@ export class Game {
     if (e.시간 !== undefined) { this.pass(e.시간); return []; }
     if (e.이동) { S.place = e.이동; return []; }
     // 오늘 밤 잠자리를 바꾼다(차 안). 그 자리(지금 장소)에서 잘 때만 쓴다
-    if (e.잠자리) { S.sleepIn = { day: S.day, place: S.place, where: e.잠자리 }; return []; }
+    if (e.잠자리) { S.sleepIn = { day: S.day, place: S.place, where: e.잠자리, 곁: [].concat(e.곁 || []) }; return []; }
     // 길 위에서 돌아선다: 걸은 시간은 이미 썼고, 출발한 곳으로 돌아간다
     if (e.되돌아감) { if (S.from) S.place = S.from; return []; }
     if (e.자원) {
@@ -523,7 +530,7 @@ export class Game {
   resText(r, 표시, d) {
     if (r === '물') return `물 ${sign(d)}L (${표시 || '마셔도 됨'})`;
     if (r === '먹을 것') return `먹을 것 ${sign(d)}일분${표시 ? ` (${표시})` : ''}`;
-    if (r === '연료') return `${표시 === '땔감' ? '땔감' : '가스'} ${sign(d)}시간`;
+    if (r === '연료') return 표시 === '에탄올' ? `에탄올 ${sign(d)}L` : `${표시 === '땔감' ? '땔감' : '가스'} ${sign(d)}시간`;
     if (r === '전기') return `전기 ${sign(Math.round(d))}Wh`;
     if (r === '현금') return `현금 ${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d)).toLocaleString('ko-KR')}원`;
     return `${r} ${sign(d)}`;
@@ -574,7 +581,9 @@ export class Game {
     while (S.queue.length) {
       const id = S.queue[0], e = this.events.get(id);
       if (!e) throw new Error(`없는 사건: ${id}`);
-      if (S.ui !== 'event' && !this.canFire(e)) { S.queue.shift(); continue; }
+      // 확률은 줄에 넣을 때 이미 굴렸다. 여기서는 다른 조건만 다시 본다
+      this.noRoll = true; const ok = S.ui === 'event' || this.canFire(e); this.noRoll = false;
+      if (!ok) { S.queue.shift(); continue; }
       if (S.ui !== 'event') {
         S.ui = 'event';
         S.count[id] = (S.count[id] || 0) + 1;
@@ -935,7 +944,8 @@ export class Game {
       else why.push(bedding ? '덮을 것이 변변찮아 밤새 몸을 웅크렸다' : '덮을 것이 없어 밤새 몸을 웅크렸다');
     }
     // 사람과 함께 자면 덜 춥다. 고양이는 마음만 덥힌다
-    const people = S.with.filter(x => !this.npcs.get(x)?.동물);
+    const 곁 = S.sleepIn && S.sleepIn.day === S.day && S.sleepIn.place === S.place ? S.sleepIn.곁 || [] : [];
+    const people = [...new Set([...S.with, ...곁])].filter(x => !this.npcs.get(x)?.동물);
     const together = people.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
     if (together) { cold -= 1; why.push(people.length ? `${people.map(x => this.npcs.get(x).이름).join(', ')}와 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
     for (const n of pets) why.push(`${n.이름}가 품에 파고들어 밤새 가르릉거렸다`);
@@ -988,6 +998,9 @@ export class Game {
     const text = e ? this.body(e) : [];
     if (id === 'survive') text.push(...this.epilogue());
     if (id === 'death') text.unshift(`${S.day}일차, ${this.places.get(S.place)?.이름 || ''}.`);
+    // 떠나는 엔딩: 함께 지내던 사람도 같이 간다
+    const 사람 = S.with.filter(x => !this.npcs.get(x)?.동물).map(x => this.npcs.get(x).이름);
+    if (e?.떠남 && 사람.length) text.splice(1, 0, `${사람.join(', ')}도 함께였다.`);
     return { kind: 'ending', title: e?.제목 || '끝', text, deltas: [], choices: [{ label: '새 판', enabled: true }] };
   }
   epilogue() {

@@ -20,7 +20,7 @@ export function pickCareful(G, sc) {
   const food = G.total('먹을 것', ''), rice = G.total('먹을 것', '익혀야 함');
   const has = (s) => ok.find(x => x.c.label.includes(s));
   if (sc.kind === 'event' || sc.kind === 'result') {
-    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다', '가장자리', '곧 다시', '두고 간다', '뛰어들어'];
+    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다', '가장자리', '곧 다시', '두고 간다', '뛰어들어', '탄다', '집으로 간다'];
     const good = ok.filter(x => !bad.some(b => x.c.label.includes(b)));
     return (good[Math.floor(Math.random() * good.length)] || ok[0]).i;
   }
