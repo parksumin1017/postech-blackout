@@ -30,6 +30,12 @@ export function pickCareful(G, sc) {
     return (t || ok[ok.length - 1]).i;
   }
   // 거점
+  const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
+  if (exhausted) {
+    const sleep = ok.find(x => x.c.id === '@sleep'); if (sleep) return sleep.i;
+    const home = ok.find(x => x.c.id === '@home'); if (home) return home.i;
+    const rest = ok.find(x => x.c.id === '@rest'); if (rest) return rest.i;
+  }
   const order = [];
   if (S.st.아픔 >= 1) order.push('해열진통제');
   if (raw >= 1 && drink < 6) order.push('물을 끓인다');

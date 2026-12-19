@@ -69,6 +69,7 @@ export class Game {
     S.res.연료.에탄올 ??= 0; // 이전 저장
     S.resultQueue ||= [];
     S.startPlace ||= S.place;
+    S.energy ??= 5;
     S.sum ||= { 평판: '모름', 무리: '혼자', 거점: '임시', 살림: '빠듯' }; S.rumored ||= []; S.rolled ||= [];
     /** 줄에 넣은 사건을 다시 볼 때 확률을 또 굴리지 않는다 */
     this.noRoll = false;
@@ -108,6 +109,7 @@ export class Game {
       result: /** @type {any} */ (null),
       resultQueue: /** @type {any[]} */ ([]),
       ui: 'hub',
+      energy: 5,
       dry: 0, hungry: 0, dirty: 0, randToday: 0,
       lastWater: '', 기온어제: '영하',
       end: /** @type {any} */ (null),
@@ -726,21 +728,62 @@ export class Game {
     const dead = (/** @type {any} */ a) => (a.결과 || []).some((/** @type {any} */ r) => r.사건 && !r.조건 && !this.canFire(this.events.get(r.사건)));
     return this.D.actions.행동.filter((/** @type {any} */ a) => (a.어디서 === '*' || a.어디서.includes(S.place)) && !(a.조사 && S.mem.includes(`나.조사.${a.조사}`)) && this.test(a.보임) && !dead(a));
   }
+  /** 오늘 쓸 수 있는 기운 상한: 추위와 아픔이 심할수록 하루에 할 수 있는 일이 준다 */
+  maxEnergy() {
+    const S = this.S;
+    let e = 5;
+    if (S.st.아픔 >= 2) e -= 2;
+    else if (S.st.아픔 >= 1) e -= 1;
+    if (S.st.추위 >= 2) e -= 1;
+    return Math.max(2, e);
+  }
+  /** 이 행동이 하루 기운을 쓰는지 @param {any} a */
+  costsEnergy(a) {
+    if (this.S.day === 0 || a.조사) return false;
+    const free = new Set(['any.pill', 'any.hotpack', 'any.patch', 'any.firstaid', 'any.warm', 'any.coffee', 'any.tablet', 'lab.sleep', 'dorm.gather', 'dorm.storage_talk']);
+    if (free.has(a.id)) return false;
+    return (a.시간 || 0) >= 20 || (a.결과 || []).some((/** @type {any} */ r) => r.사건);
+  }
+  /** 오늘 기운을 말로 표현 */
+  energyLabel() {
+    const e = this.S.energy ?? 5;
+    if (e <= 0) return '기진맥진';
+    if (e === 1) return '많이 지침';
+    if (e <= 3) return '조금 지침';
+    return '버틸 만함';
+  }
   hub() {
     const S = this.S, pl = this.places.get(S.place);
-    const acts = this.hubActions().map((/** @type {any} */ a) => ({ label: a.이름, enabled: this.test(a.조건), hint: a.조건 && !this.test(a.조건) ? this.needText(a.조건) : (a.시간 ? this.roughTime(a.시간) : ''), id: a.id }));
-    acts.push({ label: '다른 곳으로 간다', enabled: true, hint: '', id: '@move' });
-    const canSleep = S.min >= 17 * 60 || S.min < 6 * 60;
-    if (!canSleep && S.day >= 1) acts.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지', id: '@rest' });
+    const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
+    const acts = this.hubActions().map((/** @type {any} */ a) => {
+      const needEnergy = this.costsEnergy(a);
+      const condOk = this.test(a.조건);
+      const ok = condOk && !(exhausted && needEnergy);
+      const hint = !condOk ? this.needText(a.조건) : (exhausted && needEnergy ? '오늘은 기운이 다 빠졌다' : (a.시간 ? this.roughTime(a.시간) : ''));
+      return { label: a.이름, enabled: ok, hint, id: a.id };
+    });
+    if (S.place !== S.home) {
+      const hm = this.travelMinutes(S.place, S.home);
+      const hName = this.places.get(S.home)?.이름 || '기숙사';
+      acts.push({ label: `${hName}으로 돌아간다`, enabled: hm !== null, hint: hm !== null ? this.roughTime(hm) : '갈 수 없다', id: '@home' });
+    }
+    acts.push({ label: '다른 곳으로 간다', enabled: !exhausted, hint: exhausted ? '기운이 없어 멀리 못 간다' : '', id: '@move' });
     const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
+    const canSleep = S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase);
+    if (!canSleep && S.day >= 1) acts.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지', id: '@rest' });
     if (safeBase && S.day >= 2) {
       const enough = this.total('물', '마셔도 됨') >= 4 && this.total('먹을 것', '') >= 2;
       acts.push({ label: '사흘 조용히 버틴다', enabled: enough, hint: enough ? '사건이 생기면 멈춤' : '물 4L·먹을 것 2일분 필요', id: '@skip3' });
     }
-    acts.push({ label: '여기서 잔다', enabled: canSleep, hint: canSleep ? this.sleepHint() : '해가 진 뒤에', id: '@sleep' });
+    const sleepLabel = exhausted && safeBase && S.min < 17 * 60 ? '일찍 잠자리에 든다' : '여기서 잔다';
+    acts.push({ label: sleepLabel, enabled: canSleep, hint: canSleep ? this.sleepHint() : '해가 진 뒤에', id: '@sleep' });
     const text = [this.fill(pl?.설명 || '')];
     if (S.note && S.note.at === `${S.day}:${S.min}`) text.push(...S.note.text);
     for (const sp of pl?.특별 || []) if (this.test(sp.조건)) text.push(this.fill(sp.덧붙임));
+    if (S.day >= 1) {
+      if (S.energy === 1) text.push('슬슬 다리에 힘이 풀리고 한기가 올라온다. 오늘은 한 가지 일 정도만 더 할 수 있겠다.');
+      else if (S.energy <= 0) text.push(safeBase ? '몸이 얼고 기운이 다 빠졌다. 오늘은 더 움직이기 어렵다. 이불을 덮고 쉬어야겠다.' : '몸이 얼고 기운이 다 빠졌다. 더 돌아다니기 어렵다. 기숙사로 돌아가 쉬어야겠다.');
+    }
     return { kind: 'hub', title: pl?.이름 || S.place, text, deltas: [], choices: acts };
   }
   sleepHint() {
@@ -816,6 +859,7 @@ export class Game {
       return;
     }
     // 거점 행동
+    if (c.id === '@home') { this.travel(S.home); this.afterStep(); return; }
     if (c.id === '@move') { S.ui = 'move'; return; }
     if (c.id === '@rest') {
       if (S.min < 17 * 60) S.min = 17 * 60;
@@ -828,6 +872,8 @@ export class Game {
     if (c.id === '@sleep') { this.sleep(false); return; }
     const a = this.D.actions.행동.find((/** @type {any} */ x) => x.id === c.id);
     if (a.조사) { this.pushResults(this.investigate(a.조사)); this.trigger('머묾'); this.afterStep(); return; }
+    if (this.costsEnergy(a)) S.energy = Math.max(0, (S.energy ?? 5) - 1);
+    if (a.id === 'any.coffee') S.energy = Math.min(this.maxEnergy(), (S.energy ?? 5) + 1);
     const res = this.runChoice(a, a.이름);
     if (res.text.length || res.deltas.length) S.result = res;
     if (a.사건덱) this.trigger('행동', { 덱: a.사건덱 });
@@ -1144,6 +1190,7 @@ export class Game {
   /** 아침: 날씨, 기온, 캠퍼스 시계, 맡기기 */
   newDay() {
     const S = this.S;
+    S.energy = this.maxEnergy();
     S.기온어제 = this.w('기온');
     const warmish = S.day >= 40 ? 0.3 : 0.15;
     const r = rand(S);

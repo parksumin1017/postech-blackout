@@ -341,3 +341,21 @@ test('담음이 없는 소모품(해열진통제·담배·정수 알약)은 얻�
   assert.equal(G.S.items.purify_tablets, 1);
   assert.equal(G.S.items.snacks, undefined);
 });
+
+test('하루 기운이 다 떨어지면 낮에도 거점에서 일찍 잠자리에 들 수 있고, 바깥에선 기숙사로 돌아갈 수 있다', () => {
+  const G = Game.create(D, 43, 'DM-09');
+  hubAt(G, 'DM-09', 2, 11 * 60);
+  G.S.energy = 0;
+  const scHome = G.scene();
+  const sleepBtn = scHome.choices.find(c => c.id === '@sleep');
+  assert.ok(sleepBtn?.enabled);
+  assert.equal(sleepBtn?.label, '일찍 잠자리에 든다');
+  const moveBtn = scHome.choices.find(c => c.id === '@move');
+  assert.equal(moveBtn?.enabled, false);
+  // 바깥에 있을 때는 기숙사로 돌아간다 단축 버튼이 열린다
+  hubAt(G, 'D-01', 2, 11 * 60);
+  G.S.energy = 0;
+  const scOut = G.scene();
+  const retBtn = scOut.choices.find(c => c.id === '@home');
+  assert.ok(retBtn?.enabled);
+});
