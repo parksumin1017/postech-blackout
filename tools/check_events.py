@@ -232,6 +232,8 @@ def check_events(ck, data_dir):
             for k in c:
                 if k not in CF:
                     ck.err(cw, f'모르는 선택지 칸 {k}')
+            if isinstance(c.get('시간'), int) and c['시간'] % 10:
+                ck.err(cw, f'시간은 10분 단위다(엔진이 올림한다): {c["시간"]}')
             cond(c.get('보임'), cw)
             cond(c.get('요구'), cw)
             effs(c.get('결과'), cw)
@@ -261,6 +263,8 @@ def check_events(ck, data_dir):
             for p in a['어디서']:
                 if p not in places:
                     ck.err(w, f'장소 목록에 없는 곳 {p}')
+        if isinstance(a.get('시간'), int) and a['시간'] % 10:
+            ck.err(w, f'시간은 10분 단위다(엔진이 올림한다): {a["시간"]}')
         cond(a.get('보임'), w)
         cond(a.get('조건'), w)
         effs(a.get('결과'), w)
