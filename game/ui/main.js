@@ -34,18 +34,10 @@ function title() {
     <div class="menu">
       ${o ? `<button data-a="cont"><span>이어 하기</span><small>${esc(where)}</small></button>` : ''}
       <button data-a="new"><span>새로 시작</span><small>${o ? '지금 판은 지워진다' : ''}</small></button>
-      <button data-a="help"><span>어떻게 하나요</span></button>
     </div>
-    <div class="help" hidden>
-      <p>선택지를 골라 하루를 보낸다. 장소를 옮기고, 무언가를 하면 시간이 흐른다. 해가 지면 어디서 잘지 고른다.</p>
-      <p>물과 먹을 것은 밤마다 줄어든다. 추위, 아픔, 스트레스는 수가 클수록 나쁘다. 아픔이 끝까지 차면 죽는다.</p>
-      <p>무엇이 쓸모 있는지는 게임이 먼저 알려 주지 않는다. 아는 만큼 산다.</p>
-      <p>숫자 키(1~9)로도 고를 수 있다. 저장은 이 브라우저에 저절로 된다.</p>
-    </div>
-    <div class="foot">시제품</div></div>`;
+    <div class="foot">베타</div></div>`;
   $('#title').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const a = /** @type {HTMLElement} */ (b).dataset.a;
-    if (a === 'help') { const h = /** @type {HTMLElement} */ ($('#title .help')); h.hidden = !h.hidden; return; }
     if (a === 'cont' && o) { G = new Game(D, o.S); history = o.history || []; show('app'); render(); return; }
     if (a === 'new') { if (o && !confirm('지금 판을 지우고 새로 시작할까요?')) return; localStorage.removeItem(SAVE); intro(); }
   }));
