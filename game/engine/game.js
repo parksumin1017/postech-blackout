@@ -763,7 +763,7 @@ export class Game {
     if (!this.S.items.bicycle) {
       if (load >= 20) m *= 1.5; else if (load >= 10) m *= 1.2;
     }
-    return Math.max(20, Math.ceil(m / 10) * 10);
+    return Math.max(10, Math.ceil(m / 10) * 10);
   }
   /** 선택지에 드는 시간: `시간` 칸, 없으면 맞는 첫 갈래의 `시간` 효과 @param {any} c */
   choiceMinutes(c) {
