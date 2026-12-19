@@ -328,3 +328,16 @@ test('사흘 조용히 버티기는 사건이 생기면 중간에 멈춘다', ()
   assert.equal(G.S.day, 5);
   assert.ok(G.S.queue.includes('c01.8'));
 });
+
+test('담음이 없는 소모품(해열진통제·담배·정수 알약)은 얻으면 인벤토리에 보관된다', () => {
+  const G = Game.create(D, 42, 'DM-09');
+  G.S.items = {};
+  G.gain('painkiller');
+  G.gain('cigarettes');
+  G.gain('purify_tablets');
+  G.gain('snacks');
+  assert.equal(G.S.items.painkiller, 1);
+  assert.equal(G.S.items.cigarettes, 1);
+  assert.equal(G.S.items.purify_tablets, 1);
+  assert.equal(G.S.items.snacks, undefined);
+});

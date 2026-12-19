@@ -95,8 +95,13 @@ function side(sc) {
   const row = (/** @type {string} */ k, /** @type {string} */ v, dim = false) => `<div class="row${dim ? ' dim' : ''}"><span>${k}</span><span class="v">${v}</span></div>`;
   const items = Object.entries(S.items).map(([id, n]) => {
     const it = G.items.get(id), inst = S.inst[id];
-    const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}%`).join(', ')})` : '';
-    return `<span class="item">${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
+    const unit = it.개체 ? Object.values(it.개체)[0]?.단위 || '%' : '%';
+    const extra = inst && inst.length ? ` (${inst.map(v => `${Math.round(v)}${unit}`).join(', ')})` : '';
+    const tipParts = [];
+    if (it.설명) tipParts.push(it.설명);
+    if (it.쓰임?.용기) tipParts.push(`용량 ${it.쓰임.용기}L${it.쓰임.둠 ? ' (방 보관)' : ''}`);
+    const tip = tipParts.length ? ` title="${esc(tipParts.join(' · '))}"` : '';
+    return `<span class="item"${tip}>${esc(it.이름)}${n > 1 ? ` ${n}` : ''}${extra}</span>`;
   }).join('');
   const 물합 = (/** @type {Record<string,number>} */ p) => p['마셔도 됨'] + p['끓여야 함'] + p.생활용;
   // 물마다 휴대량과 방 보관량을 나눠 보인다

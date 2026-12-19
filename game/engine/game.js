@@ -288,7 +288,8 @@ export class Game {
     const it = this.items.get(id);
     if (!it) throw new Error(`없는 물건: ${id}`);
     const S = this.S, out = [];
-    const keep = !it.소모 || it.쓰임 || it.제공능력 || it.개체;
+    // 얻자마자 자원으로 들어가는 물건(담음)만 인벤토리에 남기지 않는다(용기·개체 등이 있으면 남긴다)
+    const keep = !it.담음 || it.쓰임 || it.제공능력 || it.개체;
     if (keep) S.items[id] = (S.items[id] || 0) + n;
     if (it.담음) {
       let 양 = 0;
@@ -755,10 +756,13 @@ export class Game {
     if (!r) return null;
     let m = r.minutes;
     const t = this.S.min % 1440;
-    if (t >= 17 * 60 + 30 || t < 7 * 60 + 40) m *= 2;
+    const hasLight = Object.keys(this.S.items).some(id => this.items.get(id)?.쓰임?.빛);
+    if (t >= 17 * 60 + 30 || t < 7 * 60 + 40) m *= hasLight ? 1.3 : 2;
     if (this.S.st.아픔 >= 2) m *= 1.5;
     const load = this.carried();
-    if (load >= 20) m *= 1.5; else if (load >= 10) m *= 1.2;
+    if (!this.S.items.bicycle) {
+      if (load >= 20) m *= 1.5; else if (load >= 10) m *= 1.2;
+    }
     return Math.max(20, Math.ceil(m / 10) * 10);
   }
   /** 선택지에 드는 시간: `시간` 칸, 없으면 맞는 첫 갈래의 `시간` 효과 @param {any} c */
