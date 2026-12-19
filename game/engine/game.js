@@ -748,8 +748,8 @@ export class Game {
     }
     return this.D._nearest.get(id) || null;
   }
-  /** 현재 위치에서 실제 도보 거리순으로 가까운 장소 목록(최대 7곳 + 이곳이 가장 가까운 이웃인 외곽 장소) @param {string} here */
-  nearbyPlaces(here, limit = 7) {
+  /** 현재 위치에서 실제 도보 거리순으로 가까운 장소 목록(최대 8곳 + 이곳이 가장 가까운 이웃인 외곽 장소) @param {string} here */
+  nearbyPlaces(here, limit = 8) {
     const avail = [...this.places.values()]
       .filter(p => p.id !== here && this.test(p.조건))
       .map(p => ({ p, raw: this.map.route(here, p.id)?.minutes ?? 999, m: this.travelMinutes(here, p.id) }))
@@ -798,7 +798,7 @@ export class Game {
   /** 이 행동이 하루 기운을 쓰는지 @param {any} a */
   costsEnergy(a) {
     if (this.S.day === 0 || a.조사) return false;
-    const free = new Set(['any.pill', 'any.hotpack', 'any.patch', 'any.firstaid', 'any.warm', 'any.coffee', 'any.tablet', 'lab.sleep', 'dorm.gather', 'dorm.storage_talk']);
+    const free = new Set(['any.pill', 'any.hotpack', 'any.patch', 'any.firstaid', 'any.warm', 'any.coffee', 'any.tablet', 'any.filter', 'lab.sleep', 'dorm.gather', 'dorm.storage_talk']);
     if (free.has(a.id)) return false;
     return (a.시간 || 0) >= 20 || (a.결과 || []).some((/** @type {any} */ r) => r.사건);
   }
