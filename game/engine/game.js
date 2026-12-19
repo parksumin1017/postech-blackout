@@ -800,8 +800,8 @@ export class Game {
       room: { title: '내 방을 둘러본다', desc: '방 안을 차근차근 살펴본다.', list: room },
       dorm: { title: '기숙사 안을 살핀다', desc: '복도와 공용 공간, 기숙사 주변을 둘러본다.', list: dorm },
       here: { title: `${pl?.이름 || S.place}을(를) 둘러본다`, desc: '이곳에서 할 수 있는 일을 고른다.', list: here },
-      care: { title: '살림 · 몸 돌보기', desc: '물을 끓이거나 음식, 몸 상태를 챙긴다.', list: care },
-      rest: { title: '쉰다 · 잔다', desc: '시간을 보내거나 잠자리에 든다.', list: rest },
+      care: { title: '몸과 살림을 챙긴다', desc: '물을 끓이거나 음식, 몸 상태를 챙긴다.', list: care },
+      rest: { title: '쉬거나 잔다', desc: '시간을 보내거나 잠자리에 든다.', list: rest },
     };
   }
   hub() {
@@ -826,7 +826,7 @@ export class Game {
     addGroup('dorm', '기숙사 안을 살핀다', groups.dorm.list, '가지');
     if (groups.here.list.length <= 2) acts.push(...groups.here.list);
     else acts.push({ label: '이곳을 둘러본다', enabled: groups.here.list.some(x => x.enabled), hint: `${groups.here.list.length}가지`, id: '@group:here' });
-    addGroup('care', '살림 · 몸 돌보기', groups.care.list, '가지');
+    addGroup('care', '몸과 살림을 챙긴다', groups.care.list, '가지');
     if (S.place !== S.home && exhausted) {
       const hm = this.travelMinutes(S.place, S.home);
       const hName = this.places.get(S.home)?.이름 || '기숙사';
@@ -834,7 +834,7 @@ export class Game {
     } else {
       acts.push({ label: '다른 곳으로 간다', enabled: !exhausted, hint: exhausted ? '기운이 없어 멀리 못 간다' : '', id: '@move' });
     }
-    addGroup('rest', '쉰다 · 잔다', groups.rest.list, '가지');
+    addGroup('rest', '쉬거나 잔다', groups.rest.list, '가지');
     const text = [this.fill(pl?.설명 || '')];
     if (S.note && S.note.at === `${S.day}:${S.min}`) text.push(...S.note.text);
     for (const sp of pl?.특별 || []) if (this.test(sp.조건)) text.push(this.fill(sp.덧붙임));
