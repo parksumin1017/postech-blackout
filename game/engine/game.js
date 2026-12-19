@@ -1156,7 +1156,8 @@ export class Game {
     const next = S.sched.filter(x => x.day === S.day && this.events.get(x.ev)?.이어짐 && this.canFire(this.events.get(x.ev))).sort((a, b) => a.min - b.min)[0];
     if (next) { S.min = Math.max(S.min, next.min); this.flushDue(); return; }
     const limit = S.day === 0 ? 24 * 60 : 21 * 60;
-    if (S.min >= limit) this.sleep(true);
+    const plannedSleep = !!(S.sleepIn && S.sleepIn.day === S.day && S.sleepIn.place === S.place);
+    if (S.min >= limit) this.sleep(!plannedSleep);
   }
 
   // ───────────────────────── 밤 (방향과 스키마 3-1, 3-2)
