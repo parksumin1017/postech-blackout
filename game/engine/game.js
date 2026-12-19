@@ -332,11 +332,11 @@ export class Game {
     return this.abilities().has('불 피우기');
   }
   hasBurner() { return !!this.S.items.burner || this.S.with.includes('amar'); }
-  /** 지곡회관 주방과 대피소 취사장은 도시가스가 들어오는 동안 솥과 불이 있다 */
+  /** 지곡회관 주방(직원 퇴근 뒤, 2일차~)과 대피소 취사장은 도시가스가 들어오는 동안 솥과 불이 있다 */
   kitchenHere() {
     const p = this.S.place;
     if (this.w('가스.도시') !== '있음') return false;
-    return p === 'D-01' || (p === 'D-06' && this.w('대피소.D-06') === '열림');
+    return (p === 'D-01' && this.S.day >= 2) || (p === 'D-06' && this.w('대피소.D-06') === '열림');
   }
   hasPot() { return !!this.S.items.pot || this.S.with.includes('amar') || this.kitchenHere(); }
   /** 알코올 스토브: 에탄올 1L로 한 시간쯤 끓인다 */
