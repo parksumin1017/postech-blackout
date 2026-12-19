@@ -11,6 +11,7 @@ const DAY_START = 7 * 60;
 const 때표 = /** @type {[number,string][]} */ ([[0, '새벽'], [6 * 60, '아침'], [9 * 60, '낮'], [17 * 60, '저녁'], [20 * 60, '밤']]);
 const 관계좋음 = ['모름', '얼굴만 앎', '고마워함', '같이 버팀'];
 const 관계나쁨 = ['서운함', '적의'];
+const 관계줄 = ['적의', '서운함', ...관계좋음];
 const 물표시 = ['마셔도 됨', '끓여야 함', '생활용'];
 const 조사곳시간 = { '지갑과 폰': 5, '책상과 서랍': 10, '침대 밑과 옷장': 15, '룸메이트 자리': 15, '층 공용 공간': 30, '같은 층 사람들': 20 };
 const 물건곳 = {
@@ -43,6 +44,7 @@ export class Game {
     this.S = S;
     S.res.방물 ||= { '마셔도 됨': 0, '끓여야 함': 0, '생활용': 0 }; // 이전 저장
     S.res.연료.에탄올 ??= 0; // 이전 저장
+    S.sum ||= { 평판: '모름', 무리: '혼자', 거점: '임시', 살림: '빠듯' }; S.rumored ||= []; S.rolled ||= [];
     /** 줄에 넣은 사건을 다시 볼 때 확률을 또 굴리지 않는다 */
     this.noRoll = false;
     this.map = makeMap(D.graph);
@@ -84,6 +86,7 @@ export class Game {
       lastWater: '', 기온어제: '영하',
       end: /** @type {any} */ (null),
       log: /** @type {string[]} */ ([]),
+      sum: { 평판: '모름', 무리: '혼자', 거점: '임시', 살림: '빠듯' }, rumored: /** @type {string[]} */ ([]), rolled: /** @type {string[]} */ ([]),
       stats: { 결정: 0, 결정오늘: 0, 날마다결정: /** @type {number[]} */ ([]) },
     };
     const G = new Game(D, S);
@@ -352,10 +355,11 @@ export class Game {
     if (c.상태) return cmp(S.st[c.상태]);
     if (c.기억) return S.mem.some(m => wild(c.기억, m));
     if (c.관계) {
+      // 관계는 한 줄로 늘어선다: 적의 < 서운함 < 모름 < 얼굴만 앎 < 고마워함 < 같이 버팀
       const cur = S.rel[c.관계] || '모름';
       if (c.이다) return cur === c.이다;
-      const ci = 관계좋음.indexOf(cur), ti = 관계좋음.indexOf(c.이상);
-      return ci >= 0 && ti >= 0 && ci >= ti;
+      const r = (/** @type {string} */ x) => 관계줄.indexOf(x), ci = r(cur);
+      return (c.이상 === undefined || ci >= r(c.이상)) && (c.이하 === undefined || ci <= r(c.이하));
     }
     if (c.함께) return S.with.includes(c.함께);
     if (c.떠남) return S.gone.includes(c.떠남);
@@ -380,6 +384,11 @@ export class Game {
     if ('물자리' in c) return cmp(this.freeRoom(c.그릇 === '전부'));
     if (c.오늘) return S.last[c.오늘] === S.day;
     if (c.끝남) return S.ended.includes(c.끝남);
+    if (c.요약) {
+      const steps = this.D.registry.요약.find((/** @type {any} */ x) => x.id === c.요약).단계, i = steps.indexOf(S.sum[c.요약]);
+      if (c.이다) return S.sum[c.요약] === c.이다;
+      return (c.이상 === undefined || i >= steps.indexOf(c.이상)) && (c.이하 === undefined || i <= steps.indexOf(c.이하));
+    }
     throw new Error(`모르는 조건: ${JSON.stringify(c)}`);
   }
 
@@ -569,10 +578,10 @@ export class Game {
     const cands = this.D.events.filter((/** @type {any} */ e) => e.발동 === 발동 && (!extra.덱 || e.덱 === extra.덱) && (!extra.길 || (e.대상?.길 && extra.길.includes(e.대상.길))) && this.canFire(e));
     const fixed = cands.filter((/** @type {any} */ e) => !e.가중치);
     const randoms = cands.filter((/** @type {any} */ e) => e.가중치);
-    for (const e of fixed.slice(0, 2)) S.queue.push(e.id);
+    for (const e of fixed.slice(0, 2)) { S.queue.push(e.id); S.rolled.push(e.id); }
     if (randoms.length && S.randToday < 3 && fixed.length < 2) {
       const pick = pickWeighted(S, randoms, (/** @type {any} */ e) => e.가중치);
-      if (pick) { S.queue.push(pick.id); S.randToday++; }
+      if (pick) { S.queue.push(pick.id); S.rolled.push(pick.id); S.randToday++; }
     }
   }
   /** 줄 맨 앞 사건을 꺼내 펼친다. 조건이 맞지 않게 된 것은 버린다 */
@@ -582,7 +591,10 @@ export class Game {
       const id = S.queue[0], e = this.events.get(id);
       if (!e) throw new Error(`없는 사건: ${id}`);
       // 확률은 줄에 넣을 때 이미 굴렸다. 여기서는 다른 조건만 다시 본다
-      this.noRoll = true; const ok = S.ui === 'event' || this.canFire(e); this.noRoll = false;
+      // trigger가 이미 굴린 사건만 다시 굴리지 않는다. 예약으로 온 사건은 여기서 처음 굴린다
+      const i = S.rolled.indexOf(id);
+      this.noRoll = i >= 0; if (i >= 0 && S.ui !== 'event') S.rolled.splice(i, 1);
+      const ok = S.ui === 'event' || this.canFire(e); this.noRoll = false;
       if (!ok) { S.queue.shift(); continue; }
       if (S.ui !== 'event') {
         S.ui = 'event';
@@ -889,9 +901,14 @@ export class Game {
     } else S.dry = 0;
     // 2. 먹을 것: 상하기 쉬움 → 바로 먹는 것
     let food = firstNight ? 0 : 1;
-    // 함께 지내는 동물 몫 (노벨이)
-    const pets = S.with.map(x => this.npcs.get(x)).filter(n => n?.먹음);
-    for (const n of pets) { if (!firstNight) { food += n.먹음; text.push(`${n.이름} 몫으로 먹을 것을 조금 덜었다.`); } }
+    // 함께 지내는 사람과 동물의 몫 (먹음). 동물은 마음만 덥힌다(아래)
+    const eaters = S.with.map(x => this.npcs.get(x)).filter(n => n?.먹음);
+    const pets = eaters.filter(n => n.동물);
+    if (!firstNight && eaters.length) {
+      for (const n of eaters) food += n.먹음;
+      const 이름 = eaters.map(n => n.이름).join(', ');
+      text.push(`${이름} 몫까지 먹을 것을 나눴다.`);
+    }
     const meal = food;
     R.상함.sort((a, b) => a.날 - b.날);
     for (const lot of R.상함) { const t = Math.min(food, lot.양); lot.양 -= t; food -= t; }
@@ -947,8 +964,8 @@ export class Game {
     const 곁 = S.sleepIn && S.sleepIn.day === S.day && S.sleepIn.place === S.place ? S.sleepIn.곁 || [] : [];
     const people = [...new Set([...S.with, ...곁])].filter(x => !this.npcs.get(x)?.동물);
     const together = people.length > 0 || (where === '내 방' && this.w(`동.${S.home}.모임`) === '모임:플레이어');
-    if (together) { cold -= 1; why.push(people.length ? `${people.map(x => this.npcs.get(x).이름).join(', ')}와 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
-    for (const n of pets) why.push(`${n.이름}가 품에 파고들어 밤새 가르릉거렸다`);
+    if (together) { cold -= 1; why.push(people.length ? `${와과(people.map(x => this.npcs.get(x).이름).join(', '))} 등을 맞대고 잤다` : '복도 사람들과 한방에 모여 서로의 온기로 잤다'); }
+    for (const n of pets) why.push(`${이가(n.이름)} 품에 파고들어 밤새 가르릉거렸다`);
     if (where === '대피소' && this.w('대피소.D-06.병') === '유행' && rand(S) < 0.2) S.sched.push({ ev: 'p.sick', day: S.day + 1, min: DAY_START + 120 });
     text.push(`${why.join('. ')}.`);
     deltas.push(...this.addState('추위', cold));
@@ -969,11 +986,48 @@ export class Game {
         ? { 맑음: '높은 창으로 아침 햇빛이 든다.', 흐림: '높은 창 너머 하늘이 잿빛이다.', 눈: '출입문 앞에 밤새 내린 눈이 쌓였다.', 강풍: '바람에 체육관 지붕이 웅웅 운다.' }
         : { 맑음: '아침 하늘이 시리도록 맑다.', 흐림: '하늘이 낮게 내려앉았다.', 눈: '밤새 눈이 내려 창틀에 하얗게 쌓였다.', 강풍: '창문이 바람에 덜컹거린다.' };
     text.push(아침[/** @type {keyof typeof 아침} */ (날)] || '');
+    const 소문 = this.rumors();
+    if (소문.length) text.push(where === '바깥' || where === '차 안' ? '돌아다니다 보니 사람들 말이 귀에 들어온다.' : '아침, 사람들이 수군거리는 소리가 들린다.', ...소문);
+    const before = S.sum.평판;
+    this.summarize();
+    if (before !== S.sum.평판) deltas.push(`평판: ${before} → ${S.sum.평판}`);
     S.result = { title: `${S.day - 1}일차 밤 (${where})`, text: text.filter(Boolean), deltas };
     if (S.st.아픔 >= 3 && !S.end) S.queue.unshift('p.weak');
     this.flushDue();
     this.trigger('때');
     if (S.day >= 75 && !S.end) S.end = { id: 'survive' };
+  }
+  /** 등록부에서 이 기억의 항목 @param {string} m */
+  memEntry(m) { return this.D.registry.기억.find((/** @type {any} */ x) => wild(x.패턴, m)); }
+  /** 요약 값 (사건.md 6-4). 매일 밤 다시 계산한다 */
+  summarize() {
+    const S = this.S;
+    // 평판: 평판+ 기억과 평판− 기억의 합. 숨길 수 있는 일(소문이 있는 기억)은 들켰을 때(알림)만 센다
+    let rep = 0;
+    for (const m of S.mem) {
+      if (m.startsWith('알림:')) continue;
+      const x = this.memEntry(m);
+      if (x?.평판 === '+') rep += 1;
+      if (x?.평판 === '-' && (!x.소문 || S.mem.includes(`알림:${m}`))) rep -= 1;
+    }
+    S.sum.평판 = rep <= -1 ? '조심해야 함' : rep >= 2 ? '믿을 만함' : '모름';
+    const people = S.with.filter(x => !this.npcs.get(x)?.동물).length;
+    S.sum.무리 = people >= 3 ? '무리' : people >= 1 ? '둘셋' : '혼자';
+    S.sum.거점 = this.w(`동.${S.home}.모임`) === '모임:플레이어' ? '자리 잡음' : this.homeCap() > 0 || S.items.blanket || S.items.blanket_thick ? '임시' : '없음';
+    // 살림: 물(마실 것 하루 2L)·먹을 것·연료가 며칠분인지
+    const days = Math.min(this.total('물', '마셔도 됨') / 2, this.total('먹을 것'), this.total('연료') + 1);
+    S.sum.살림 = days >= 5 ? '넉넉' : days >= 2 ? '빠듯' : '바닥';
+  }
+  /** 밤사이 퍼진 소문: 들킨 일(알림)마다 한 번 @returns {string[]} */
+  rumors() {
+    const S = this.S, out = [];
+    for (const m of S.mem) {
+      if (!m.startsWith('알림:') || S.rumored.includes(m)) continue;
+      S.rumored.push(m);
+      const t = this.memEntry(m.slice(3))?.소문;
+      if (t) out.push(t);
+    }
+    return out;
   }
   /** 아침: 날씨, 기온, 캠퍼스 시계, 맡기기 */
   newDay() {
@@ -1006,7 +1060,7 @@ export class Game {
   epilogue() {
     const S = this.S, out = [];
     const 사람 = Object.entries(S.rel).filter(([, v]) => v === '같이 버팀' || v === '고마워함').map(([k]) => this.npcs.get(k)?.이름).filter(Boolean);
-    out.push(S.with.length ? `${S.with.map(x => this.npcs.get(x).이름).join(', ')}와 함께 겨울을 넘겼다.` : 사람.length ? `${사람.join(', ')}의 얼굴이 떠오른다. 끝까지 같이 있지는 못했다.` : '돌아보면 거의 혼자 버틴 겨울이었다.');
+    out.push(S.with.length ? `${와과(S.with.map(x => this.npcs.get(x).이름).join(', '))} 함께 겨울을 넘겼다.` : 사람.length ? `${사람.join(', ')}의 얼굴이 떠오른다. 끝까지 같이 있지는 못했다.` : '돌아보면 거의 혼자 버틴 겨울이었다.');
     if (S.mem.includes('나.창고털이')) out.push('지곡회관 창고에서 쌀을 가져간 사람이 누구였는지, 기숙사 사람들은 아직도 가끔 이야기한다.');
     if (this.w(`동.${S.home}.모임`) === '모임:플레이어') out.push('9동 사람들은 그 겨울 저녁마다 휴게실에 모였다. 처음 벽보를 붙인 사람이 누구였는지 다들 기억한다.');
     out.push('3월, 캠퍼스에 다시 불이 들어오기 시작한다. 포스코에서 이어진 전선은 시내를 먼저 밝혔고, 지곡에는 한참 뒤에야 닿았다.');
@@ -1026,5 +1080,9 @@ function 받침(w) {
   if (c < 0xac00 || c > 0xd7a3) return false;
   return (c - 0xac00) % 28 !== 0;
 }
+/** 이름 뒤에 와/과 @param {string} w */
+function 와과(w) { return w + (받침(w) ? '과' : '와'); }
+/** 이름 뒤에 이/가 @param {string} w */
+function 이가(w) { return w + (받침(w) ? '이' : '가'); }
 /** @param {string} id */
 function 물건곳of(id) { return 물건곳[/** @type {keyof typeof 물건곳} */ (id)] || '책상과 서랍'; }

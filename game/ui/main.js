@@ -112,6 +112,7 @@ function side() {
     <div class="clock">${S.day}일차 · ${시각글(S.min)}</div>
     <div class="dim">${때of(S.min)} · ${esc(place)} · ${G.w('날씨')}, ${G.w('기온')}</div>
     <h2>몸</h2>${stat('추위', 3)}${stat('아픔', 3)}${stat('스트레스', 2)}
+    ${G.S.sum && G.S.sum.평판 !== '모름' ? `<h2>평판</h2>${row('', G.S.sum.평판)}` : ''}
     <h2>물 (하루 2L)</h2>
     ${water('마셔도 됨', true)}
     ${water('끓여야 함')}

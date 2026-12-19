@@ -10,9 +10,11 @@
   python tools/check_data.py --data DIR   다른 폴더를 검사 (시험용)
   python tools/check_data.py --quiet      경고를 찍지 않는다
 
-사건(data/events/)과 사람, 공간 검사는 엔진 2~3단계에서 그 데이터가 생길 때 더한다.
+사건(data/events/), 행동, 장소와 사람은 tools/check_events.py가 검사한다.
 """
 import json, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_events import check_events
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GROUNDS_DEFAULT = {'사실', '추정', '설정', '모름'}
@@ -268,13 +270,25 @@ class Checker:
 
     # ---------- 이어진 것 ----------
     def check_links(self):
+        # 사람(동료)이 가진 능력과 사건·행동이 주는 물건도 센다
+        path = os.path.join(self.dir, 'places.json')
+        if os.path.exists(path):
+            for n in json.load(open(path, encoding='utf-8')).get('사람', []):
+                for x in n.get('능력', []):
+                    self.trait_abilities.setdefault(x, []).append(n['id'])
+        ev_dir = os.path.join(self.dir, 'events')
+        texts = [os.path.join(ev_dir, f) for f in os.listdir(ev_dir) if f.endswith('.json')] if os.path.isdir(ev_dir) else []
+        texts.append(os.path.join(self.dir, 'actions.json'))
+        for p in texts:
+            if os.path.exists(p):
+                self.items_used |= set(re.findall(r'"얻기": "([^"]+)"', open(p, encoding='utf-8').read()))
         for a in sorted(self.abilities):
             if a not in self.item_abilities and a not in self.trait_abilities:
-                self.warn('능력', f'"{a}"를 주는 물건이나 성향이 없다 (사람 데이터가 생기면 다시 본다)')
+                self.warn('능력', f'"{a}": 주는 성향도 사람도 없다')
         loot_or_trait = self.items_used
         for i in sorted(self.items):
             if i not in loot_or_trait:
-                self.warn('물건', f'"{i}"는 어느 물자표나 성향에서도 나오지 않는다')
+                self.warn('물건', f'"{i}": 물자표, 성향, 사건 어디서도 나오지 않는다')
 
     def run(self):
         reg = self.load('registry.json')
@@ -298,6 +312,8 @@ class Checker:
         if world:
             self.check_world(world)
         self.check_links()
+        if not self.errors:
+            check_events(self, self.dir)
 
 
 def main(argv):

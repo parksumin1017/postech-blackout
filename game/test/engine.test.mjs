@@ -218,3 +218,73 @@ test('묶음 04: 랩 소파에서 지내면 지현 선배와 함께 자는 것�
   G.sleep(false);
   assert.ok(G.scene().text.some((/** @type {string} */ t) => t.includes('지현 선배와 등을 맞대고')));
 });
+
+test('들킨 일은 다음 날 소문이 되고 평판을 내린다. 숨길 수 없는 선행은 평판을 올린다', () => {
+  const G = Game.create(D, 31);
+  hubAt(G, 'DM-09', 3, 22 * 60);
+  G.S.sched = [];
+  G.apply([{ 기억: '나.남의음식.RC' }]);
+  G.sleep(false);
+  assert.equal(G.S.sum.평판, '모름', '들키지 않은 일은 세지 않는다');
+  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60;
+  G.apply([{ 알림: '근처', 내용: '나.남의음식.RC', 확률: 1 }]);
+  G.sleep(false);
+  const sc = G.scene();
+  assert.ok(sc.text.some((/** @type {string} */ t) => t.includes('RC 냉장고에서 남의 음식을')));
+  assert.ok(sc.deltas.includes('평판: 모름 → 조심해야 함'));
+  assert.ok(G.test({ 요약: '평판', 이다: '조심해야 함' }));
+  G.S.result = null; G.S.queue = []; G.S.min = 22 * 60;
+  G.apply([{ 기억: '나.가스신고' }, { 기억: '나.자리양보' }, { 기억: '나.구함.연못' }]);
+  G.sleep(false);
+  assert.equal(G.S.sum.평판, '믿을 만함');
+  assert.ok(!G.scene().text.some((/** @type {string} */ t) => t.includes('RC 냉장고')), '소문은 한 번만');
+});
+
+test('관계 조건은 이상과 이하를 모두 본다', () => {
+  const G = Game.create(D, 32);
+  G.S.rel.sejin = '서운함';
+  assert.ok(G.test({ 관계: 'sejin', 이하: '서운함' }));
+  assert.ok(!G.test({ 관계: 'sejin', 이상: '얼굴만 앎' }));
+  G.S.rel.sejin = '고마워함';
+  assert.ok(!G.test({ 관계: 'sejin', 이하: '서운함' }));
+});
+
+test('예약으로 온 사건의 확률은 그때 굴린다 (반드시 일어나지 않는다)', () => {
+  let fired = 0;
+  for (let s = 0; s < 200; s++) {
+    const G = Game.create(D, 1000 + s);
+    hubAt(G, 'DM-09', 3, 8 * 60);
+    G.S.sched = [];
+    G.S.queue = ['c03.D4w'];
+    G.scene();
+    if (G.w('도윤.버너') === '사고') fired++;
+  }
+  assert.ok(fired > 10 && fired < 60, `0.15 근처여야 한다: ${fired}/200`);
+});
+
+test('머묾으로 굴려 넣은 사건은 보여 줄 때 다시 굴리지 않는다', () => {
+  let shown = 0;
+  for (let s = 0; s < 200; s++) {
+    const G = Game.create(D, 2000 + s);
+    hubAt(G, 'M-15', 12, 10 * 60);
+    G.S.sched = [];
+    G.travel('X-main');
+    G.afterStep();
+    if (G.S.queue.includes('c04.11')) { const sc = G.scene(); if (sc.title === '해병대 트럭') shown++; else assert.fail('줄에 넣었는데 보이지 않았다'); }
+  }
+  assert.ok(shown > 60 && shown < 140, `0.5 근처여야 한다: ${shown}/200`);
+});
+
+test('사람 동료는 먹을 것을 나눌 뿐 고양이처럼 가르릉거리지 않는다', () => {
+  const G = Game.create(D, 33);
+  hubAt(G, 'DM-09', 8, 22 * 60);
+  G.S.sched = [];
+  G.S.with = ['minjae', 'nobel'];
+  G.S.res.먹을것[''] = 5;
+  G.sleep(false);
+  const t = G.scene().text.join(' ');
+  assert.ok(t.includes('민재, 노벨이 몫까지 먹을 것을 나눴다'));
+  assert.ok(t.includes('민재와 등을 맞대고'));
+  assert.ok(t.includes('노벨이가 품에 파고들어'));
+  assert.ok(!t.includes('민재가 품에'));
+});
