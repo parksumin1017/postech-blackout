@@ -28,9 +28,19 @@ export function pickCareful(G, sc) {
     const target = S._goal;
     const t = ok.find(x => x.c.id === target);
     if (t) return t.i;
-    const z = target && G.places.get(target)?.구역;
-    const zBtn = z && ok.find(x => x.c.id === `@zone:${z}`);
-    return (zBtn || ok[ok.length - 1]).i;
+    if (target && ok.some(x => String(x.c.id).startsWith('@band:'))) {
+      const avail = [...G.places.values()].filter(p => p.id !== S.place && G.test(p.조건))
+        .map(p => ({ id: p.id, raw: G.map.route(S.place, p.id)?.minutes ?? 999 }))
+        .sort((a, b) => a.raw - b.raw);
+      const idx = avail.findIndex(x => x.id === target);
+      if (idx >= 0) {
+        const c1 = Math.ceil(avail.length / 3), c2 = Math.ceil((avail.length * 2) / 3);
+        const key = idx < c1 ? 'near' : idx < c2 ? 'mid' : 'far';
+        const b = ok.find(x => x.c.id === `@band:${key}`);
+        if (b) return b.i;
+      }
+    }
+    return ok[ok.length - 1].i;
   }
   // 거점 및 2단계 서브메뉴
   const inSub = ok.some(x => x.c.id === '@back');

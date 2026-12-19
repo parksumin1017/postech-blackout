@@ -380,14 +380,14 @@ test('거점 최상위 선택지는 그룹화되어 한 화면에 5개 이하로
   assert.equal(sub.title, '내 방을 둘러본다');
   assert.ok(sub.choices.some(c => c.id === 'look.0'));
   assert.ok(sub.choices.some(c => c.id === '@back'));
-  // 이동도 구역 → 장소 2단계로 선택한다
+  // 이동도 거리순(가까운 곳 / 조금 떨어진 곳 / 먼 곳) → 장소 2단계로 선택한다
   G.choose(sub.choices.findIndex(c => c.id === '@back'));
   G.choose(G.scene().choices.findIndex(c => c.id === '@move'));
   const zSc = G.scene();
   assert.equal(zSc.kind, 'move');
   assert.ok(zSc.choices.length <= 5);
-  assert.ok(zSc.choices.some(c => c.id === '@zone:생활권'));
-  G.choose(zSc.choices.findIndex(c => c.id === '@zone:생활권'));
+  assert.ok(zSc.choices.some(c => c.id === '@band:near'));
+  G.choose(zSc.choices.findIndex(c => c.id === '@band:near'));
   const pSc = G.scene();
   assert.ok(pSc.choices.some(c => c.id === 'D-01'));
 });
