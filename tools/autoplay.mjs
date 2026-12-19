@@ -29,23 +29,41 @@ export function pickCareful(G, sc) {
     const t = ok.find(x => x.c.id === target);
     return (t || ok[ok.length - 1]).i;
   }
-  // 거점
+  // 거점 및 2단계 서브메뉴
+  const inSub = ok.some(x => x.c.id === '@back');
+  const back = () => ok.find(x => x.c.id === '@back')?.i ?? ok[0].i;
+  const grp = (/** @type {string} */ k) => ok.find(x => x.c.id === `@group:${k}`);
+  const groups = G.hubGroups();
+  const hasIn = (/** @type {string} */ k, /** @type {(c:any)=>boolean} */ fn) => groups[k]?.list.some(c => c.enabled && fn(c));
   const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
   if (exhausted) {
     const sleep = ok.find(x => x.c.id === '@sleep'); if (sleep) return sleep.i;
+    if (grp('rest') && hasIn('rest', c => c.id === '@sleep')) return grp('rest').i;
     const home = ok.find(x => x.c.id === '@home'); if (home) return home.i;
     const rest = ok.find(x => x.c.id === '@rest'); if (rest) return rest.i;
+    if (inSub) return back();
   }
   const order = [];
-  if (S.st.아픔 >= 1) order.push('해열진통제');
+  if (S.st.아픔 >= 1) order.push('해열진통제', '구급함', '파스');
   if (raw >= 1 && drink < 6) order.push('물을 끓인다');
   if (rice >= 1 && food < 2) order.push('쌀을 익힌다');
   const can = has('말통'); if (can) return can.i;
   const look = ok.find(x => String(x.c.id || '').startsWith('look.') || (x.c.label.includes('정수기') && G.freeRoom() >= 0.5));
   if (look) return look.i;
+  if (!inSub) {
+    if (grp('room') && hasIn('room', c => String(c.id).startsWith('look.'))) return grp('room').i;
+    if (grp('dorm') && hasIn('dorm', c => String(c.id).startsWith('look.') || (c.label.includes('정수기') && G.freeRoom() >= 0.5) || (S.day <= 3 && c.label.includes('사람을 모은다')))) return grp('dorm').i;
+    if (grp('care') && hasIn('care', c => order.some(s => c.label.includes(s)) || (S.st.추위 >= 2 && c.label.includes('버너를 켜고')))) return grp('care').i;
+  }
   if (S.st.추위 >= 2) order.push('버너를 켜고');
   if (S.day <= 3) order.push('사람을 모은다');
   for (const s of order) { const x = has(s); if (x) return x.i; }
+  if (inSub) {
+    const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '둘러본다', 'DM-09': '빈 방' }[S.place];
+    const x = (here && has(here)) || has('냄비') || (S.min >= 17 * 60 && has('잔다'));
+    if (x) return x.i;
+    return back();
+  }
   // 할 일을 정해 이동
   const late = S.min >= 17 * 60;
   let goal = null;
@@ -57,18 +75,22 @@ export function pickCareful(G, sc) {
   else if (food < 3) goal = ['D-01', 'M-06', 'S-01', 'DM-09'][Math.floor(Math.random() * 4)];
   else goal = ['O-pond', 'D-01', 'DM-09', 'M-15'][Math.floor(Math.random() * 4)];
   if (goal === S.place) {
-    const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '뒤진다', 'DM-09': '빈 방' }[goal];
+    const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '둘러본다', 'DM-09': '빈 방' }[goal];
     const stamp = `${S.day}:${S.min}`;
     let x = (rice >= 1 && has('쌀을 익힌다')) || (raw >= 1 && has('물을 끓인다')) || has('냄비') || has(here) || (late ? has('잔다') : null);
+    if (!x && grp('here') && hasIn('here', c => (here && c.label.includes(here)) || c.label.includes('냄비'))) x = grp('here');
+    if (!x && grp('dorm') && hasIn('dorm', c => here && c.label.includes(here))) x = grp('dorm');
+    if (!x && late && grp('rest') && hasIn('rest', c => c.id === '@sleep')) x = grp('rest');
     if (x && S._tried === `${stamp}:${x.c.label}`) x = null; // 시간이 안 흐르는 같은 행동을 되풀이하지 않는다
     if (x) { S._tried = `${stamp}:${x.c.label}`; return x.i; }
     if (late && has('잔다')) return has('잔다').i;
+    if (late && grp('rest')) return grp('rest').i;
     const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건));
     S._goal = others[Math.floor(Math.random() * others.length)];
-    return has('다른 곳').i;
+    return (has('다른 곳') || ok[0]).i;
   }
   S._goal = goal;
-  return has('다른 곳').i;
+  return (has('다른 곳') || ok[0]).i;
 }
 
 export function runOne(D, seed, mode = 'careful', maxSteps = 6000) {

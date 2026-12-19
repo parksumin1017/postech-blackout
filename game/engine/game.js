@@ -754,31 +754,74 @@ export class Game {
     if (e <= 3) return '조금 지침';
     return '버틸 만함';
   }
-  hub() {
+  /** 거점 행동을 성격별로 묶어 한 화면 선택지를 5개 미만으로 유지한다 */
+  hubGroups() {
     const S = this.S, pl = this.places.get(S.place);
     const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
-    const acts = this.hubActions().map((/** @type {any} */ a) => {
+    const toChoice = (/** @type {any} */ a) => {
       const needEnergy = this.costsEnergy(a);
       const condOk = this.test(a.조건);
       const ok = condOk && !(exhausted && needEnergy);
       const hint = !condOk ? this.needText(a.조건) : (exhausted && needEnergy ? '오늘은 기운이 다 빠졌다' : (a.시간 ? this.roughTime(a.시간) : ''));
       return { label: a.이름, enabled: ok, hint, id: a.id };
-    });
-    if (S.place !== S.home) {
+    };
+    const all = this.hubActions();
+    const roomIds = new Set(['look.0', 'look.1', 'look.2', 'look.3']);
+    const room = all.filter((/** @type {any} */ a) => roomIds.has(a.id)).map(toChoice);
+    const dorm = S.place === 'DM-09' ? all.filter((/** @type {any} */ a) => !roomIds.has(a.id) && !a.id.startsWith('any.')).map(toChoice) : [];
+    const here = S.place !== 'DM-09' ? all.filter((/** @type {any} */ a) => !a.id.startsWith('any.')).map(toChoice) : [];
+    const care = all.filter((/** @type {any} */ a) => a.id.startsWith('any.')).map(toChoice);
+    const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
+    const canSleep = S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase);
+    const rest = [];
+    if (!canSleep && S.day >= 1) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지', id: '@rest' });
+    if (safeBase && S.day >= 2 && !exhausted) {
+      const enough = this.total('물', '마셔도 됨') >= 4 && this.total('먹을 것', '') >= 2;
+      if (enough) rest.push({ label: '사흘 조용히 버틴다', enabled: true, hint: '사건이 생기면 멈춤', id: '@skip3' });
+    }
+    if (canSleep) {
+      const sleepLabel = exhausted && safeBase && S.min < 17 * 60 ? '일찍 잠자리에 든다' : '여기서 잔다';
+      rest.push({ label: sleepLabel, enabled: true, hint: this.sleepHint(), id: '@sleep' });
+    }
+    return {
+      room: { title: '내 방을 둘러본다', desc: '방 안을 차근차근 살펴본다.', list: room },
+      dorm: { title: '기숙사 안을 살핀다', desc: '복도와 공용 공간, 기숙사 주변을 둘러본다.', list: dorm },
+      here: { title: `${pl?.이름 || S.place}을(를) 둘러본다`, desc: '이곳에서 할 수 있는 일을 고른다.', list: here },
+      care: { title: '살림 · 몸 돌보기', desc: '물을 끓이거나 음식, 몸 상태를 챙긴다.', list: care },
+      rest: { title: '쉰다 · 잔다', desc: '시간을 보내거나 잠자리에 든다.', list: rest },
+    };
+  }
+  hub() {
+    const S = this.S, pl = this.places.get(S.place);
+    const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
+    const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
+    const groups = this.hubGroups();
+    if (typeof S.ui === 'string' && S.ui.startsWith('group:')) {
+      const key = /** @type {keyof typeof groups} */ (S.ui.slice(6));
+      const g = groups[key];
+      if (g && g.list.length) {
+        return { kind: 'hub', title: g.title, text: [g.desc], deltas: [], choices: [...g.list, { label: '돌아간다', enabled: true, hint: '', id: '@back' }] };
+      }
+      S.ui = 'hub';
+    }
+    const acts = [];
+    const addGroup = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any[]} */ list, /** @type {string} */ unit) => {
+      if (list.length === 1) acts.push(list[0]);
+      else if (list.length >= 2) acts.push({ label, enabled: list.some(x => x.enabled), hint: `${list.length}${unit}`, id: `@group:${key}` });
+    };
+    addGroup('room', '내 방을 둘러본다', groups.room.list, '곳 남음');
+    addGroup('dorm', '기숙사 안을 살핀다', groups.dorm.list, '가지');
+    if (groups.here.list.length <= 2) acts.push(...groups.here.list);
+    else acts.push({ label: '이곳을 둘러본다', enabled: groups.here.list.some(x => x.enabled), hint: `${groups.here.list.length}가지`, id: '@group:here' });
+    addGroup('care', '살림 · 몸 돌보기', groups.care.list, '가지');
+    if (S.place !== S.home && exhausted) {
       const hm = this.travelMinutes(S.place, S.home);
       const hName = this.places.get(S.home)?.이름 || '기숙사';
       acts.push({ label: `${hName}으로 돌아간다`, enabled: hm !== null, hint: hm !== null ? this.roughTime(hm) : '갈 수 없다', id: '@home' });
+    } else {
+      acts.push({ label: '다른 곳으로 간다', enabled: !exhausted, hint: exhausted ? '기운이 없어 멀리 못 간다' : '', id: '@move' });
     }
-    acts.push({ label: '다른 곳으로 간다', enabled: !exhausted, hint: exhausted ? '기운이 없어 멀리 못 간다' : '', id: '@move' });
-    const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
-    const canSleep = S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase);
-    if (!canSleep && S.day >= 1) acts.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지', id: '@rest' });
-    if (safeBase && S.day >= 2) {
-      const enough = this.total('물', '마셔도 됨') >= 4 && this.total('먹을 것', '') >= 2;
-      acts.push({ label: '사흘 조용히 버틴다', enabled: enough, hint: enough ? '사건이 생기면 멈춤' : '물 4L·먹을 것 2일분 필요', id: '@skip3' });
-    }
-    const sleepLabel = exhausted && safeBase && S.min < 17 * 60 ? '일찍 잠자리에 든다' : '여기서 잔다';
-    acts.push({ label: sleepLabel, enabled: canSleep, hint: canSleep ? this.sleepHint() : '해가 진 뒤에', id: '@sleep' });
+    addGroup('rest', '쉰다 · 잔다', groups.rest.list, '가지');
     const text = [this.fill(pl?.설명 || '')];
     if (S.note && S.note.at === `${S.day}:${S.min}`) text.push(...S.note.text);
     for (const sp of pl?.특별 || []) if (this.test(sp.조건)) text.push(this.fill(sp.덧붙임));
@@ -861,6 +904,9 @@ export class Game {
       return;
     }
     // 거점 행동
+    if (c.id === '@back') { S.ui = 'hub'; return; }
+    if (typeof c.id === 'string' && c.id.startsWith('@group:')) { S.ui = c.id.slice(1); return; }
+    S.ui = 'hub';
     if (c.id === '@home') { this.travel(S.home); this.afterStep(); return; }
     if (c.id === '@move') { S.ui = 'move'; return; }
     if (c.id === '@rest') {

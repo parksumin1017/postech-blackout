@@ -359,3 +359,21 @@ test('하루 기운이 다 떨어지면 낮에도 거점에서 일찍 잠자리�
   const retBtn = scOut.choices.find(c => c.id === '@home');
   assert.ok(retBtn?.enabled);
 });
+
+test('거점 최상위 선택지는 그룹화되어 한 화면에 5개 이하로 유지되고, 안 아플 때 약 버튼이 뜨지 않는다', () => {
+  const G = Game.create(D, 44, 'DM-09');
+  hubAt(G, 'DM-09', 1, 9 * 60);
+  G.S.items.painkiller = 1;
+  G.S.items.first_aid_kit = 1;
+  G.S.st.아픔 = 0;
+  const top = G.scene();
+  assert.ok(top.choices.length <= 5, `최상위 선택지가 너무 많다: ${top.choices.map(c => c.label).join(', ')}`);
+  assert.ok(!top.choices.some(c => c.label.includes('해열진통제') || c.label.includes('구급함')));
+  const roomIdx = top.choices.findIndex(c => c.id === '@group:room');
+  assert.ok(roomIdx >= 0);
+  G.choose(roomIdx);
+  const sub = G.scene();
+  assert.equal(sub.title, '내 방을 둘러본다');
+  assert.ok(sub.choices.some(c => c.id === 'look.0'));
+  assert.ok(sub.choices.some(c => c.id === '@back'));
+});
