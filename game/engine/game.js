@@ -47,8 +47,8 @@ const 물표시 = ['마셔도 됨', '끓여야 함', '생활용'];
 const 조사곳시간 = { '지갑과 폰': 5, '책상과 서랍': 10, '침대 밑과 옷장': 15, '룸메이트 자리': 15, '층 공용 공간': 30, '같은 층 사람들': 20 };
 const 물건곳 = {
   cash: '지갑과 폰', bicycle: '지갑과 폰',
-  powerbank: '책상과 서랍', painkiller: '책상과 서랍', flashlight: '책상과 서랍', tumbler: '책상과 서랍',
-  blanket: '침대 밑과 옷장', blanket_thick: '침대 밑과 옷장', bottled_water: '침대 밑과 옷장', snacks: '침대 밑과 옷장', hair_dryer: '침대 밑과 옷장',
+  powerbank: '책상과 서랍', painkiller: '책상과 서랍', flashlight: '책상과 서랍', tumbler: '책상과 서랍', laptop: '책상과 서랍',
+  blanket: '침대 밑과 옷장', blanket_thick: '침대 밑과 옷장', bottled_water: '침대 밑과 옷장', snacks: '침대 밑과 옷장', hair_dryer: '침대 밑과 옷장', pet_bottle: '침대 밑과 옷장',
 };
 
 /** @param {number} min */
@@ -140,12 +140,22 @@ export class Game {
   rollStart() {
     const S = this.S;
     const t = this.tables.get('dorm_room');
+    const atDorm = S.startPlace === 'DM-09';
+    const atDiner = S.startPlace === 'D-01';
     for (const row of t.목록) {
       let id = row.물건;
       if (rand(S) >= row.확률) { if (!row.아니면) continue; id = row.아니면; }
       const n = rollRange(S, row.수);
-      if (row.처음부터앎) this.gain(id, n);
-      else this.hide(/** @type {any} */ (물건곳of(id)), { 물건: id, 수: n });
+      if (!row.처음부터앎) { this.hide(/** @type {any} */ (물건곳of(id)), { 물건: id, 수: n }); continue; }
+      // 바깥에서 시작한 경우 방에 두고 나왔을 물건(빈 페트병, 식당 갈 때의 노트북·물병 등)은 내 방 조사로 넘긴다
+      if (!atDorm && id === 'pet_bottle') { this.hide('침대 밑과 옷장', { 물건: id, 수: n }); continue; }
+      if (atDiner && (id === 'laptop' || id === 'tumbler')) { this.hide('책상과 서랍', { 물건: id, 수: n }); continue; }
+      if (!atDorm && id === 'tumbler' && n > 1) {
+        this.gain(id, 1);
+        this.hide('책상과 서랍', { 물건: id, 수: n - 1 });
+        continue;
+      }
+      this.gain(id, n);
     }
     // 생활 성향은 하나씩 굴리고 최대 3개, 기질 성향은 따로 굴린다
     const cfg = t.성향;
