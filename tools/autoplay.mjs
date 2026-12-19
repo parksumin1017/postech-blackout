@@ -27,7 +27,10 @@ export function pickCareful(G, sc) {
   if (sc.kind === 'move') {
     const target = S._goal;
     const t = ok.find(x => x.c.id === target);
-    return (t || ok[ok.length - 1]).i;
+    if (t) return t.i;
+    const z = target && G.places.get(target)?.구역;
+    const zBtn = z && ok.find(x => x.c.id === `@zone:${z}`);
+    return (zBtn || ok[ok.length - 1]).i;
   }
   // 거점 및 2단계 서브메뉴
   const inSub = ok.some(x => x.c.id === '@back');
@@ -93,7 +96,7 @@ export function pickCareful(G, sc) {
   return (has('다른 곳') || ok[0]).i;
 }
 
-export function runOne(D, seed, mode = 'careful', maxSteps = 6000) {
+export function runOne(D, seed, mode = 'careful', maxSteps = 10000) {
   const G = Game.create(D, seed);
   let steps = 0;
   while (!G.S.end && steps++ < maxSteps) {

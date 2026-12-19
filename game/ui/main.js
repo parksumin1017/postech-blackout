@@ -143,24 +143,6 @@ function side(sc) {
 }
 
 function renderChoices(sc) {
-  if (sc.kind === 'move') {
-    /** @type {Map<string, {c:any, i:number}[]>} */
-    const groups = new Map();
-    let cancel = null;
-    sc.choices.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
-      if (!c.id) { cancel = { c, i }; return; }
-      const z = c.zone || '기타';
-      if (!groups.has(z)) groups.set(z, []);
-      groups.get(z).push({ c, i });
-    });
-    let html = '<div class="move-groups">';
-    for (const [z, list] of groups) {
-      html += `<div class="zone-group"><div class="zone-title">${esc(z)}</div><div class="move-grid">${list.map(({ c, i }) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div></div>`;
-    }
-    if (cancel) html += `<div class="choices move-cancel"><button data-i="${cancel.i}"><span>${esc(cancel.c.label)}</span></button></div>`;
-    html += '</div>';
-    return html;
-  }
   return `<div class="choices" style="animation-delay:${0.15 * sc.text.length}s">${sc.choices.map((/** @type {any} */ c, /** @type {number} */ i) => `<button data-i="${i}" ${c.enabled ? '' : 'disabled'}><span><span class="n">${i < 9 ? i + 1 : ''}</span>${esc(c.label)}</span>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`).join('')}</div>`;
 }
 

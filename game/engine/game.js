@@ -690,19 +690,30 @@ export class Game {
       });
       return { kind: 'event', title: e.제목, text: this.body(e), deltas: S.evDeltas || [], choices };
     }
-    if (S.ui === 'move') {
+    if (S.ui === 'move' || (typeof S.ui === 'string' && S.ui.startsWith('move:'))) {
       const here = S.place;
       const curZone = this.places.get(here)?.구역 || '';
       const zoneOrder = ['생활권', '교사·복지', '실험동', '정문·바깥'];
       const rank = (/** @type {string} */ z) => z === curZone ? -1 : zoneOrder.indexOf(z);
-      const ch = [...this.places.values()].filter(p => p.id !== here && this.test(p.조건))
-        .sort((a, b) => rank(a.구역 || '') - rank(b.구역 || ''))
-        .map(p => {
-          const m = this.travelMinutes(here, p.id);
-          return { label: `${p.이름}`, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id, zone: p.구역 || '기타' };
+      const avail = [...this.places.values()].filter(p => p.id !== here && this.test(p.조건));
+      if (S.ui === 'move') {
+        const zones = [...new Set(avail.map(p => p.구역 || '기타'))].sort((a, b) => rank(a) - rank(b));
+        const ch = zones.map(z => {
+          const list = avail.filter(p => (p.구역 || '기타') === z);
+          const mins = list.map(p => this.travelMinutes(here, p.id)).filter(m => m !== null);
+          const minM = mins.length ? Math.min(...mins) : null;
+          return { label: z, enabled: mins.length > 0, hint: minM !== null ? `${list.length}곳 · ${this.roughTime(minM)}~` : '갈 수 없다', id: `@zone:${z}` };
         });
-      ch.push({ label: '그만둔다', enabled: true, hint: '', id: '', zone: '' });
-      return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
+        ch.push({ label: '그만둔다', enabled: true, hint: '', id: '' });
+        return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다. 구역을 고른다.`], deltas: [], choices: ch };
+      }
+      const z = S.ui.slice(5);
+      const ch = avail.filter(p => (p.구역 || '기타') === z).map(p => {
+        const m = this.travelMinutes(here, p.id);
+        return { label: `${p.이름}`, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id };
+      });
+      ch.push({ label: '구역 다시 고르기', enabled: true, hint: '', id: '@move' });
+      return { kind: 'move', title: `어디로 갈까 — ${z}`, text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
     }
     return this.hub();
   }
@@ -899,6 +910,8 @@ export class Game {
       return;
     }
     if (sc.kind === 'move') {
+      if (typeof c.id === 'string' && c.id.startsWith('@zone:')) { S.ui = `move:${c.id.slice(6)}`; return; }
+      if (c.id === '@move') { S.ui = 'move'; return; }
       S.ui = 'hub';
       if (c.id) this.travel(c.id);
       this.afterStep();
