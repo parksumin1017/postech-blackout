@@ -898,7 +898,7 @@ export class Game {
     const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
     const canSleep = S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase);
     const rest = [];
-    if (!canSleep && S.day >= 1) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지', id: '@rest' });
+    if (!canSleep && S.day >= 1) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지 · 기운 회복', id: '@rest' });
     if (safeBase && S.day >= 2 && !exhausted) {
       const enough = this.total('물', '마셔도 됨') >= 4 && this.total('먹을 것', '') >= 2;
       if (enough) rest.push({ label: '사흘 조용히 버틴다', enabled: true, hint: '사건이 생기면 멈춤', id: '@skip3' });
@@ -1047,7 +1047,12 @@ export class Game {
     if (c.id === '@move') { S.ui = 'move'; return; }
     if (c.id === '@rest') {
       if (S.min < 17 * 60) S.min = 17 * 60;
-      S.note = { at: `${S.day}:${S.min}`, text: ['저녁 무렵까지 조용히 쉬며 체력을 아꼈다.'] };
+      const before = S.energy ?? 5;
+      S.energy = Math.min(this.maxEnergy(), before + 1);
+      const msg = S.energy > before
+        ? '저녁 무렵까지 조용히 쉬었다. 한숨 돌리고 나니 기운이 조금 돌아온다.'
+        : '저녁 무렵까지 조용히 쉬며 체력을 아꼈다.';
+      S.note = { at: `${S.day}:${S.min}`, text: [msg] };
       this.flushDue();
       this.afterStep();
       return;
