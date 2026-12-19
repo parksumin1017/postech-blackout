@@ -730,11 +730,14 @@ export class Game {
       }
       const hereName = this.places.get(here)?.이름 || here;
       const ch = [
-        { label: '여기서 멈춘다', enabled: true, hint: `${hereName} 둘러보기`, id: '' },
+        { label: S.passing ? '여기서 멈춘다' : '돌아간다', enabled: true, hint: S.passing ? `${hereName} 둘러보기` : '', id: '' },
         ...local.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id })),
-        { label: '다른 방향으로 계속 간다', enabled: true, hint: '', id: '@move' },
+        { label: S.passing ? '다른 방향으로 계속 간다' : '방향 다시 고르기', enabled: true, hint: '', id: '@move' },
       ];
-      return { kind: 'move', title: `${hereName} 근처`, text: [`지금은 ${hereName}에 있다. 여기서 멈추거나 근처 다른 곳으로 바로 옮길 수 있다.`], deltas: [], choices: ch };
+      const msg = S.passing
+        ? `${hereName} 쪽으로 나왔다. 여기서 멈추거나 근처 다른 곳으로 바로 옮길 수 있다.`
+        : `지금은 ${hereName}에 있다.`;
+      return { kind: 'move', title: `${hereName} 근처`, text: [msg], deltas: [], choices: ch };
     }
     return this.hub();
   }
@@ -964,9 +967,16 @@ export class Game {
     if (sc.kind === 'move') {
       if (c.id === '@local') { S.ui = 'move:local'; return; }
       if (c.id === '@move') { S.ui = 'move'; return; }
-      if (!c.id) { S.ui = 'hub'; return; }
+      if (!c.id) {
+        const wasPassing = !!S.passing;
+        S.passing = false;
+        S.ui = 'hub';
+        if (wasPassing) { this.trigger('머묾'); this.afterStep(); }
+        return;
+      }
+      S.passing = !!c.axis;
       S.ui = c.axis ? 'move:local' : 'hub';
-      this.travel(c.id);
+      this.travel(c.id, !!c.axis);
       this.afterStep();
       return;
     }
@@ -1027,8 +1037,8 @@ export class Game {
     const [lo, hi] = j.범위 || [0.05, 0.95];
     return Math.max(lo, Math.min(hi, p));
   }
-  /** @param {string} to */
-  travel(to) {
+  /** @param {string} to @param {boolean} [passing] 경유 중이면 도착 머묾 사건을 보류한다 */
+  travel(to, passing = false) {
     const S = this.S, r = this.map.route(S.place, to);
     const m = this.travelMinutes(S.place, to);
     if (!r || m === null) return;
@@ -1041,7 +1051,7 @@ export class Game {
     if (this.atHome()) { const t = this.pourHome(); if (t > 0) note.push(`들고 온 물 ${fmt(t)}L를 방의 그릇에 옮겨 부었다.`); }
     S.note = note.length ? { at: `${S.day}:${S.min}`, text: note } : null;
     this.trigger('통과', { 길: edgeIds });
-    this.trigger('머묾');
+    if (!passing) this.trigger('머묾');
   }
   /** 첫날 "내 환경 조사" (시작 소지품.md 5절). 성향은 별도 페이지로 나눠 가독성을 높인다 @param {string} where */
   investigate(where) {
