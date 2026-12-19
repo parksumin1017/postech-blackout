@@ -697,11 +697,11 @@ export class Game {
     const e = this.currentEvent();
     if (S.end || S.result) return this.scene();
     if (e) {
-      const choices = this.options(e).map((/** @type {any} */ c) => {
+      const choices = this.options(e).map((/** @type {any} */ c, /** @type {number} */ idx) => {
         const ok = this.test(c.요구), m = this.choiceMinutes(c);
-        return { label: c.문구, enabled: ok, hint: c.요구 && !ok ? this.needText(c.요구) : m ? `+${this.durText(m)}` : '' };
+        return { label: c.문구, enabled: ok, hint: c.요구 && !ok ? this.needText(c.요구) : m ? `+${this.durText(m)}` : '', evIdx: idx };
       });
-      return { kind: 'event', title: e.제목, text: this.body(e), deltas: S.evDeltas || [], choices };
+      return { kind: 'event', title: e.제목, text: this.body(e), deltas: S.evDeltas || [], choices: this.paginate(choices) };
     }
     if (S.ui === 'move' || S.ui === 'move:local') {
       const here = S.place;
@@ -726,7 +726,7 @@ export class Game {
           ch.push({ label: `${hName}으로 돌아간다`, enabled: hm !== null, hint: hm === null ? '갈 수 없다' : this.roughTime(hm), id: S.home });
         }
         ch.push({ label: '그만둔다', enabled: true, hint: '', id: '' });
-        return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
+        return { kind: 'move', title: '어디로 갈까', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: this.paginate(ch) };
       }
       const hereName = this.places.get(here)?.이름 || here;
       const ch = [
@@ -734,12 +734,19 @@ export class Game {
         ...local.map(({ p, m }) => ({ label: p.이름, enabled: m !== null, hint: m === null ? '갈 수 없다' : this.roughTime(m), id: p.id })),
         { label: S.passing ? '다른 방향으로 계속 간다' : '방향 다시 고르기', enabled: true, hint: '', id: '@move' },
       ];
-      const msg = S.passing
-        ? `${hereName} 쪽으로 나왔다. 여기서 멈추거나 근처 다른 곳으로 바로 옮길 수 있다.`
-        : `지금은 ${hereName}에 있다.`;
-      return { kind: 'move', title: `${hereName} 근처`, text: [msg], deltas: [], choices: ch };
+      const msg = S.passing ? `${hereName} 쪽으로 나왔다.` : `지금은 ${hereName}에 있다.`;
+      return { kind: 'move', title: `${hereName} 근처`, text: [msg], deltas: [], choices: this.paginate(ch) };
     }
     return this.hub();
+  }
+  /** 한 화면의 선택지를 최대 4개로 제한한다 (초과 시 3개 + 페이지 넘김) @param {any[]} choices */
+  paginate(choices) {
+    if (choices.length <= 4) return choices;
+    const total = Math.ceil(choices.length / 3);
+    const p = (((this.S.page || 0) % total) + total) % total;
+    const slice = choices.slice(p * 3, p * 3 + 3);
+    const label = p + 1 < total ? '다른 선택지 더 보기' : '처음 선택지로 돌아간다';
+    return [...slice, { label, enabled: true, hint: `${p + 1}/${total}`, id: '@page:next' }];
   }
   /** 각 장소의 가장 가까운 이웃 id를 캐시한다 @param {string} id */
   nearestPlace(id) {
@@ -867,7 +874,7 @@ export class Game {
       const key = /** @type {keyof typeof groups} */ (S.ui.slice(6));
       const g = groups[key];
       if (g && g.list.length) {
-        return { kind: 'hub', title: g.title, text: [g.desc], deltas: [], choices: [...g.list, { label: '돌아간다', enabled: true, hint: '', id: '@back' }] };
+        return { kind: 'hub', title: g.title, text: [g.desc], deltas: [], choices: this.paginate([...g.list, { label: '돌아간다', enabled: true, hint: '', id: '@back' }]) };
       }
       S.ui = 'hub';
     }
@@ -878,7 +885,7 @@ export class Game {
     };
     addGroup('room', '내 방을 둘러본다', groups.room.list, '곳 남음');
     addGroup('dorm', '기숙사 안을 살핀다', groups.dorm.list, '가지');
-    if (groups.here.list.length <= 2) acts.push(...groups.here.list);
+    if (groups.here.list.length <= 1) acts.push(...groups.here.list);
     else acts.push({ label: '이곳을 둘러본다', enabled: groups.here.list.some(x => x.enabled), hint: `${groups.here.list.length}가지`, id: '@group:here' });
     addGroup('care', '몸과 살림을 챙긴다', groups.care.list, '가지');
     if (S.place !== S.home && exhausted) {
@@ -896,7 +903,7 @@ export class Game {
       if (S.energy === 1) text.push('슬슬 다리에 힘이 풀리고 한기가 올라온다. 오늘은 한 가지 일 정도만 더 할 수 있겠다.');
       else if (S.energy <= 0) text.push(safeBase ? '몸이 얼고 기운이 다 빠졌다. 오늘은 더 움직이기 어렵다. 이불을 덮고 쉬어야겠다.' : '몸이 얼고 기운이 다 빠졌다. 더 돌아다니기 어렵다. 기숙사로 돌아가 쉬어야겠다.');
     }
-    return { kind: 'hub', title: pl?.이름 || S.place, text, deltas: [], choices: acts };
+    return { kind: 'hub', title: pl?.이름 || S.place, text, deltas: [], choices: this.paginate(acts) };
   }
   sleepHint() {
     const S = this.S, pl = this.places.get(S.place);
@@ -947,6 +954,8 @@ export class Game {
     const c = sc.choices[i];
     if (!c || !c.enabled) return;
     if (sc.kind === 'ending') return;
+    if (c.id === '@page:next') { S.page = (S.page || 0) + 1; return; }
+    S.page = 0;
     if (sc.kind === 'result') {
       if (S.resultQueue && S.resultQueue.length) { S.result = S.resultQueue.shift(); return; }
       S.result = null;
@@ -957,7 +966,7 @@ export class Game {
     if (sc.kind === 'event') {
       const e = this.currentEvent();
       const opts = this.options(e);
-      const o = opts[i];
+      const o = opts[c.evIdx ?? i];
       S.queue.shift(); S.ui = 'hub';
       const res = this.runChoice(o, e.제목);
       if (res.text.length || res.deltas.length) S.result = res;

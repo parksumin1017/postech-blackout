@@ -213,7 +213,14 @@ test('묶음 04: 랩 소파에서 지내면 지현 선배와 함께 자는 것�
   const G = Game.create(D, 24);
   hubAt(G, 'E-09', 3, 21 * 60);
   G.S.rel.jihyun = '얼굴만 앎';
-  G.choose(G.scene().choices.findIndex((/** @type {any} */ c) => c.id === 'lab.sleep'));
+  const openHere = G.scene().choices.findIndex((/** @type {any} */ c) => c.id === '@group:here');
+  if (openHere >= 0) G.choose(openHere);
+  for (let k = 0; k < 4; k++) {
+    const sc = G.scene();
+    const i = sc.choices.findIndex((/** @type {any} */ c) => c.id === 'lab.sleep');
+    if (i >= 0) { G.choose(i); break; }
+    G.choose(sc.choices.findIndex((/** @type {any} */ c) => c.id === '@page:next'));
+  }
   G.S.result = null;
   G.sleep(false);
   assert.ok(G.scene().text.some((/** @type {string} */ t) => t.includes('지현 선배와 등을 맞대고')));
@@ -348,47 +355,66 @@ test('담음이 없는 소모품(해열진통제·담배·정수 알약)은 얻�
 
 test('하루 기운이 다 떨어지면 낮에도 거점에서 일찍 잠자리에 들 수 있고, 바깥에선 기숙사로 돌아갈 수 있다', () => {
   const G = Game.create(D, 43, 'DM-09');
+  const findPaged = (id) => {
+    for (let k = 0; k < 5; k++) {
+      const sc = G.scene();
+      const c = sc.choices.find(x => x.id === id);
+      if (c) return c;
+      const nxt = sc.choices.findIndex(x => x.id === '@page:next');
+      if (nxt < 0) return null;
+      G.choose(nxt);
+    }
+    return null;
+  };
   hubAt(G, 'DM-09', 2, 11 * 60);
   G.S.energy = 0;
-  const scHome = G.scene();
-  const sleepBtn = scHome.choices.find(c => c.id === '@sleep');
+  const sleepBtn = findPaged('@sleep');
   assert.ok(sleepBtn?.enabled);
   assert.equal(sleepBtn?.label, '일찍 잠자리에 든다');
-  const moveBtn = scHome.choices.find(c => c.id === '@move');
+  const moveBtn = findPaged('@move');
   assert.equal(moveBtn?.enabled, false);
   // 바깥에 있을 때는 기숙사로 돌아간다 단축 버튼이 열린다
   hubAt(G, 'D-01', 2, 11 * 60);
   G.S.energy = 0;
-  const scOut = G.scene();
-  const retBtn = scOut.choices.find(c => c.id === '@home');
+  const retBtn = findPaged('@home');
   assert.ok(retBtn?.enabled);
 });
 
-test('거점 최상위 선택지는 그룹화되어 한 화면에 5개 이하로 유지되고, 안 아플 때 약 버튼이 뜨지 않는다', () => {
+test('모든 화면(거점·서브메뉴·이동·근처 장소)의 한 번에 보이는 선택지는 4개 이하로 유지되고, 안 아플 때 약 버튼이 뜨지 않는다', () => {
   const G = Game.create(D, 44, 'DM-09');
   hubAt(G, 'DM-09', 1, 9 * 60);
   G.S.items.painkiller = 1;
   G.S.items.first_aid_kit = 1;
   G.S.st.아픔 = 0;
+  const pickById = (id) => {
+    for (let k = 0; k < 6; k++) {
+      const sc = G.scene();
+      assert.ok(sc.choices.length <= 4, `선택지 4개 초과(${sc.title}): ${sc.choices.map(c => c.label).join(', ')}`);
+      const i = sc.choices.findIndex(c => c.id === id);
+      if (i >= 0) { G.choose(i); return true; }
+      const nxt = sc.choices.findIndex(c => c.id === '@page:next');
+      if (nxt < 0) return false;
+      G.choose(nxt);
+    }
+    return false;
+  };
   const top = G.scene();
-  assert.ok(top.choices.length <= 5, `최상위 선택지가 너무 많다: ${top.choices.map(c => c.label).join(', ')}`);
+  assert.ok(top.choices.length <= 4, `최상위 선택지가 너무 많다: ${top.choices.map(c => c.label).join(', ')}`);
   assert.ok(!top.choices.some(c => c.label.includes('해열진통제') || c.label.includes('구급함')));
-  const roomIdx = top.choices.findIndex(c => c.id === '@group:room');
-  assert.ok(roomIdx >= 0);
-  G.choose(roomIdx);
+  assert.ok(pickById('@group:room'));
   const sub = G.scene();
   assert.equal(sub.title, '내 방을 둘러본다');
+  assert.ok(sub.choices.length <= 4);
   assert.ok(sub.choices.some(c => c.id === 'look.0'));
-  assert.ok(sub.choices.some(c => c.id === '@back'));
-  // 이동도 근처 장소 + 방향(~쪽으로 간다) 2단계로 선택한다
-  G.choose(sub.choices.findIndex(c => c.id === '@back'));
-  G.choose(G.scene().choices.findIndex(c => c.id === '@move'));
+  assert.ok(pickById('@back'));
+  assert.ok(pickById('@move'));
   const zSc = G.scene();
   assert.equal(zSc.kind, 'move');
-  assert.ok(zSc.choices.length <= 6);
+  assert.ok(zSc.choices.length <= 4);
   assert.ok(zSc.choices.some(c => c.id === '@local'));
   assert.ok(zSc.choices.some(c => c.label.includes('쪽으로 간다')));
-  G.choose(zSc.choices.findIndex(c => c.id === '@local'));
+  assert.ok(pickById('@local'));
   const pSc = G.scene();
+  assert.ok(pSc.choices.length <= 4);
   assert.ok(pSc.choices.some(c => c.id === 'D-01'));
 });

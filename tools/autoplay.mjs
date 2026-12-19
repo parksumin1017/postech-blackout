@@ -19,8 +19,10 @@ export function pickCareful(G, sc) {
   const drink = W('마셔도 됨'), raw = W('끓여야 함');
   const food = G.total('먹을 것', ''), rice = G.total('먹을 것', '익혀야 함');
   const has = (s) => ok.find(x => x.c.label.includes(s));
+  const nextPage = () => ok.find(x => x.c.id === '@page:next');
+  const pickId = (id) => ok.find(x => x.c.id === id)?.i ?? nextPage()?.i;
   if (sc.kind === 'event' || sc.kind === 'result') {
-    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다', '가장자리', '곧 다시', '두고 간다', '뛰어들어', '탄다', '집으로 간다'];
+    const bad = ['같이 간다', '못 본 척', '그만둔다', '나간다', '버린다', '돌아간다', '그냥 둔다', '버틴다', '가장자리', '곧 다시', '두고 간다', '뛰어들어', '탄다', '집으로 간다', '다른 선택지', '처음 선택지'];
     const good = ok.filter(x => !bad.some(b => x.c.label.includes(b)));
     return (good[Math.floor(Math.random() * good.length)] || ok[0]).i;
   }
@@ -29,58 +31,50 @@ export function pickCareful(G, sc) {
     const t = ok.find(x => x.c.id === target);
     if (t) return t.i;
     if (target) {
-      const inLocal = ok.some(x => x.c.id === '@move');
-      if (inLocal) {
-        if (target === S.place) {
-          const stop = ok.find(x => x.c.id === '');
-          if (stop) return stop.i;
-        }
+      if (S.ui === 'move:local') {
+        if (target === S.place) return pickId('') ?? ok[0].i;
+        const near = G.nearbyPlaces(S.place);
+        if (near.some(x => x.p.id === target)) return pickId(target) ?? ok[0].i;
         const curD = G.map.route(S.place, target)?.minutes ?? 999;
         let best = null, bestD = curD;
-        for (const x of ok) {
-          if (!x.c.id || x.c.id.startsWith('@')) continue;
-          const d = G.map.route(x.c.id, target)?.minutes ?? 999;
-          if (d < bestD) { bestD = d; best = x; }
+        for (const x of near) {
+          const d = G.map.route(x.p.id, target)?.minutes ?? 999;
+          if (d < bestD) { bestD = d; best = x.p.id; }
         }
-        if (best) return best.i;
-        return ok.find(x => x.c.id === '@move')?.i ?? ok[ok.length - 1].i;
+        if (best) return pickId(best) ?? ok[0].i;
+        return pickId('@move') ?? ok[ok.length - 1].i;
       }
-      if (G.nearbyPlaces(S.place).some(x => x.p.id === target)) {
-        const loc = ok.find(x => x.c.id === '@local');
-        if (loc) return loc.i;
-      }
+      if (G.nearbyPlaces(S.place).some(x => x.p.id === target)) return pickId('@local') ?? ok[0].i;
       const curAx = G.places.get(S.place)?.구역 || '지곡';
       const tgtAx = G.places.get(target)?.구역 || '지곡';
-      if (curAx === tgtAx) {
-        const loc = ok.find(x => x.c.id === '@local');
-        if (loc) return loc.i;
-      } else {
-        // BFS on AXES to find next hop axis
-        const q = [[curAx]], seen = new Set([curAx]);
-        let nextAx = null;
-        while (q.length) {
-          const path = q.shift(), u = path[path.length - 1];
-          if (u === tgtAx) { nextAx = path[1]; break; }
-          for (const v of (AXES[u]?.adj || [])) if (!seen.has(v)) { seen.add(v); q.push([...path, v]); }
-        }
-        const hop = nextAx && ok.find(x => x.c.axis === nextAx);
-        if (hop) return hop.i;
+      if (curAx === tgtAx) return pickId('@local') ?? ok[0].i;
+      const q = [[curAx]], seen = new Set([curAx]);
+      let nextAx = null;
+      while (q.length) {
+        const path = q.shift(), u = path[path.length - 1];
+        if (u === tgtAx) { nextAx = path[1]; break; }
+        for (const v of (AXES[u]?.adj || [])) if (!seen.has(v)) { seen.add(v); q.push([...path, v]); }
       }
+      const hopId = nextAx && AXES[nextAx]?.hub;
+      if (hopId) return pickId(hopId) ?? ok[0].i;
     }
-    return ok[ok.length - 1].i;
+    return pickId('') ?? ok[ok.length - 1].i;
   }
   // 거점 및 2단계 서브메뉴
-  const inSub = ok.some(x => x.c.id === '@back');
-  const back = () => ok.find(x => x.c.id === '@back')?.i ?? ok[0].i;
+  const inSub = typeof S.ui === 'string' && S.ui.startsWith('group:');
+  const back = () => pickId('@back') ?? ok[0].i;
   const grp = (/** @type {string} */ k) => ok.find(x => x.c.id === `@group:${k}`);
   const groups = G.hubGroups();
   const hasIn = (/** @type {string} */ k, /** @type {(c:any)=>boolean} */ fn) => groups[k]?.list.some(c => c.enabled && fn(c));
   const exhausted = S.day >= 1 && (S.energy ?? 5) <= 0;
   if (exhausted) {
     const sleep = ok.find(x => x.c.id === '@sleep'); if (sleep) return sleep.i;
-    if (grp('rest') && hasIn('rest', c => c.id === '@sleep')) return grp('rest').i;
+    if (!inSub && hasIn('rest', c => c.id === '@sleep')) return pickId('@group:rest') ?? pickId('@sleep') ?? ok[0].i;
+    if (inSub && S.ui === 'group:rest' && nextPage()) return nextPage().i;
     const home = ok.find(x => x.c.id === '@home'); if (home) return home.i;
+    if (!inSub && S.place !== S.home && nextPage()) return nextPage().i;
     const rest = ok.find(x => x.c.id === '@rest'); if (rest) return rest.i;
+    if (!inSub && hasIn('rest', c => c.id === '@rest')) return pickId('@group:rest') ?? ok[0].i;
     if (inSub) return back();
   }
   const order = [];
@@ -102,8 +96,11 @@ export function pickCareful(G, sc) {
     const here = { 'D-06': '배급', 'M-14': '꼭지', 'O-pond': '연못물', 'M-15': '땔감', 'D-01': '뒤진다', 'M-06': '뒤진다', 'S-01': '둘러본다', 'DM-09': '빈 방' }[S.place];
     const x = (here && has(here)) || has('냄비') || (S.min >= 17 * 60 && has('잔다'));
     if (x) return x.i;
+    if (nextPage() && (S._subP || 0) < 3) { S._subP = (S._subP || 0) + 1; return nextPage().i; }
+    S._subP = 0;
     return back();
   }
+  S._subP = 0;
   // 할 일을 정해 이동
   const late = S.min >= 17 * 60;
   let goal = null;
@@ -127,10 +124,10 @@ export function pickCareful(G, sc) {
     if (late && grp('rest')) return grp('rest').i;
     const others = [...G.places.keys()].filter(p => p !== S.place && G.test(G.places.get(p).조건));
     S._goal = others[Math.floor(Math.random() * others.length)];
-    return (has('다른 곳') || ok[0]).i;
+    return (ok.find(x => x.c.id === '@move') || nextPage() || ok[0]).i;
   }
   S._goal = goal;
-  return (has('다른 곳') || ok[0]).i;
+  return (ok.find(x => x.c.id === '@move') || nextPage() || ok[0]).i;
 }
 
 export function runOne(D, seed, mode = 'careful', maxSteps = 10000) {
