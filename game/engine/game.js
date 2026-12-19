@@ -12,7 +12,7 @@ export const AXES = {
   지곡: { hub: 'O-pond', toward: '지곡·기숙사 쪽으로 간다', adj: ['공학관', '체육', '청암'] },
   체육: { hub: 'D-06', toward: '체육관·뒷산 쪽으로 간다', adj: ['지곡', '공학관', '실험동'] },
   공학관: { hub: 'M-06', toward: '공학관·학생회관 쪽으로 간다', adj: ['지곡', '체육', '청암', '실험동'] },
-  청암: { hub: 'S-01', toward: '청암·노벨동산 쪽으로 간다', adj: ['지곡', '공학관', '정문'] },
+  청암: { hub: 'S-01', toward: '청암·체인지업 쪽으로 간다', adj: ['지곡', '공학관', '정문'] },
   실험동: { hub: 'E-09', toward: '실험동 쪽으로 간다', adj: ['체육', '공학관'] },
   정문: { hub: 'X-main', toward: '정문·바깥 쪽으로 간다', adj: ['청암', '공학관'] },
 };
@@ -81,7 +81,7 @@ export class Game {
     S.sum ||= { 평판: '모름', 무리: '혼자', 거점: '임시', 살림: '빠듯' }; S.rumored ||= []; S.rolled ||= [];
     /** 줄에 넣은 사건을 다시 볼 때 확률을 또 굴리지 않는다 */
     this.noRoll = false;
-    this.map = makeMap(D.graph);
+    this.map = (D._map ||= makeMap(D.graph));
     this.items = new Map(D.items.물건.map((/** @type {any} */ i) => [i.id, i]));
     this.traits = new Map(D.traits.성향.map((/** @type {any} */ t) => [t.id, t]));
     this.tables = new Map(D.loot.물자표.map((/** @type {any} */ t) => [t.id, t]));
@@ -703,10 +703,7 @@ export class Game {
       const here = S.place;
       const curAxis = /** @type {keyof typeof AXES} */ (this.places.get(here)?.구역 || '지곡');
       const axis = AXES[curAxis] || AXES.지곡;
-      const local = [...this.places.values()]
-        .filter(p => p.id !== here && (p.구역 || '지곡') === curAxis && this.test(p.조건))
-        .map(p => ({ p, raw: this.map.route(here, p.id)?.minutes ?? 999, m: this.travelMinutes(here, p.id) }))
-        .sort((a, b) => a.raw - b.raw);
+      const local = this.nearbyPlaces(here);
       if (S.ui === 'move') {
         const ch = [];
         if (local.length) {
@@ -732,6 +729,36 @@ export class Game {
       return { kind: 'move', title: '근처 장소', text: [`지금은 ${this.places.get(here)?.이름}에 있다.`], deltas: [], choices: ch };
     }
     return this.hub();
+  }
+  /** 각 장소의 가장 가까운 이웃 id를 캐시한다 @param {string} id */
+  nearestPlace(id) {
+    if (!this.D._nearest) {
+      const m = new Map();
+      const all = [...this.places.keys()];
+      for (const a of all) {
+        let best = null, bestMin = Infinity;
+        for (const b of all) {
+          if (a === b) continue;
+          const d = this.map.route(a, b)?.minutes ?? 999;
+          if (d < bestMin) { bestMin = d; best = b; }
+        }
+        m.set(a, best);
+      }
+      this.D._nearest = m;
+    }
+    return this.D._nearest.get(id) || null;
+  }
+  /** 현재 위치에서 실제 도보 거리순으로 가까운 장소 목록(최대 7곳 + 이곳이 가장 가까운 이웃인 외곽 장소) @param {string} here */
+  nearbyPlaces(here, limit = 7) {
+    const avail = [...this.places.values()]
+      .filter(p => p.id !== here && this.test(p.조건))
+      .map(p => ({ p, raw: this.map.route(here, p.id)?.minutes ?? 999, m: this.travelMinutes(here, p.id) }))
+      .sort((a, b) => a.raw - b.raw);
+    const out = avail.slice(0, limit);
+    for (const x of avail.slice(limit)) {
+      if (this.nearestPlace(x.p.id) === here) out.push(x);
+    }
+    return out;
   }
   /** 보이는 선택지: `보임`이 거짓이거나, `숨김`인데 요구가 거짓이면 뺀다 @param {any} e */
   options(e) {

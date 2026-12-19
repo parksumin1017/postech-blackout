@@ -29,6 +29,22 @@ export function pickCareful(G, sc) {
     const t = ok.find(x => x.c.id === target);
     if (t) return t.i;
     if (target) {
+      const inLocal = ok.some(x => x.c.id === '@move');
+      if (inLocal) {
+        const curD = G.map.route(S.place, target)?.minutes ?? 999;
+        let best = null, bestD = curD;
+        for (const x of ok) {
+          if (!x.c.id || x.c.id.startsWith('@')) continue;
+          const d = G.map.route(x.c.id, target)?.minutes ?? 999;
+          if (d < bestD) { bestD = d; best = x; }
+        }
+        if (best) return best.i;
+        return ok.find(x => x.c.id === '@move')?.i ?? ok[ok.length - 1].i;
+      }
+      if (G.nearbyPlaces(S.place).some(x => x.p.id === target)) {
+        const loc = ok.find(x => x.c.id === '@local');
+        if (loc) return loc.i;
+      }
       const curAx = G.places.get(S.place)?.구역 || '지곡';
       const tgtAx = G.places.get(target)?.구역 || '지곡';
       if (curAx === tgtAx) {
