@@ -896,7 +896,7 @@ export class Game {
     const here = S.place !== 'DM-09' ? all.filter((/** @type {any} */ a) => !a.id.startsWith('any.')).map(toChoice) : [];
     const care = all.filter((/** @type {any} */ a) => a.id.startsWith('any.')).map(toChoice);
     const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
-    const canSleep = S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase);
+    const canSleep = S.day === 0 ? S.min >= 21 * 60 : (S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase));
     const rest = [];
     if (!canSleep && S.day >= 1) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지 · 기운 회복', id: '@rest' });
     if (safeBase && S.day >= 2 && !exhausted) {
