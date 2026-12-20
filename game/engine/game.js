@@ -1418,7 +1418,24 @@ export class Game {
     // 떠나는 엔딩: 함께 지내던 사람도 같이 간다
     const 사람 = S.with.filter(x => !this.npcs.get(x)?.동물).map(x => this.npcs.get(x).이름);
     if (e?.떠남 && 사람.length) text.splice(1, 0, `${사람.join(', ')}도 함께였다.`);
-    return { kind: 'ending', title: e?.제목 || '끝', text, deltas: [], choices: [{ label: '새 판', enabled: true }] };
+    const tone = id === 'survive' ? 'good' : id === 'death' ? 'bad' : 'leave';
+    const tag = id === 'survive' ? 'ENDING · 생존' : id === 'death' ? 'ENDING · 사망' : 'ENDING · 캠퍼스를 떠남';
+    const placeName = this.places.get(S.place)?.이름 || S.place;
+    const summary = [
+      { k: '기록', v: id === 'survive' ? `${S.day}일간의 겨울을 버텨 냄` : id === 'death' ? `${S.day}일차에 멈춤` : `${S.day}일차에 캠퍼스를 떠남` },
+      { k: '마지막 위치', v: placeName },
+      ...(id === 'death' && S.end.까닭 ? [{ k: '원인', v: S.end.까닭 }] : []),
+      ...(S.with.length ? [{ k: '함께한 이', v: S.with.map(x => this.npcs.get(x)?.이름).filter(Boolean).join(', ') }] : []),
+      ...(S.sum?.평판 && S.sum.평판 !== '모름' ? [{ k: '평판', v: S.sum.평판 }] : []),
+    ];
+    return {
+      kind: 'ending',
+      title: e?.제목 || '끝',
+      ending: { id, tag, tone, summary },
+      text,
+      deltas: [],
+      choices: [{ label: '처음 화면으로 돌아간다', enabled: true }],
+    };
   }
   epilogue() {
     const S = this.S, out = [];

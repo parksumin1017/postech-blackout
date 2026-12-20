@@ -176,8 +176,9 @@ function render() {
   // 지난 일은 접어 둔다. 펼치면 정해진 높이 안에서 스크롤되고, 본문은 늘 같은 자리에 있다
   const entry = (/** @type {any} */ h) => `<div class="entry"><b>${esc(h.title || '')}</b> ${h.text.map(esc).join(' ')} ${h.deltas.length ? `<span class="dim">(${h.deltas.map(esc).join(', ')})</span>` : ''}</div>`;
   const last = history[history.length - 1];
-  $('#log').hidden = !history.length;
-  $('#log').innerHTML = history.length ? `<details ${logOpen ? 'open' : ''}>
+  const isEnding = sc.kind === 'ending';
+  $('#log').hidden = isEnding || !history.length;
+  $('#log').innerHTML = !isEnding && history.length ? `<details ${logOpen ? 'open' : ''}>
     <summary><span class="lbl">지난 일 ${history.length}</span><span class="peek">${esc(last.title || '')}: ${esc(last.text.join(' '))}</span></summary>
     <div class="entries">${history.map(entry).join('')}</div></details>` : '';
   const det = /** @type {HTMLDetailsElement|null} */ ($('#log details'));
@@ -186,12 +187,30 @@ function render() {
     box.scrollTop = box.scrollHeight;
     det.addEventListener('toggle', () => { logOpen = det.open; if (det.open) box.scrollTop = box.scrollHeight; });
   }
-  $('#scene').innerHTML = `
-    <div class="scene-head"><h3>${esc(sc.title || '')}</h3>${sc.page ? `<span class="page">${esc(sc.page)}</span>` : ''}</div>
-    ${sc.text.filter(Boolean).map((/** @type {string} */ t) => `<p>${esc(t)}</p>`).join('')}
-    ${sc.quote ? `<blockquote class="quote">${esc(sc.quote)}</blockquote>` : ''}
-    ${sc.deltas.length ? `<div class="deltas">${sc.deltas.map((/** @type {string} */ d) => `<span class="${tone(d)}">${esc(d)}</span>`).join('')}</div>` : ''}
-    ${renderChoices(sc)}`;
+  if (isEnding) {
+    const end = sc.ending || { tag: 'ENDING', tone: 'leave', summary: [] };
+    $('#scene').innerHTML = `
+      <div class="ending-card ending-${esc(end.tone)}">
+        <div class="ending-tag">${esc(end.tag)}</div>
+        <h2 class="ending-title">${esc(sc.title || '끝')}</h2>
+        <div class="ending-rule" aria-hidden="true"></div>
+        <div class="ending-body">
+          ${sc.text.filter(Boolean).map((/** @type {string} */ t) => `<p>${esc(t)}</p>`).join('')}
+        </div>
+        ${end.summary?.length ? `<dl class="ending-summary">${end.summary.map((/** @type {any} */ r) => `<div><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl>` : ''}
+        <div class="ending-fin" aria-hidden="true">— 끝 —</div>
+        <div class="ending-actions">
+          <button data-i="0">${esc(sc.choices[0]?.label || '처음 화면으로 돌아간다')}</button>
+        </div>
+      </div>`;
+  } else {
+    $('#scene').innerHTML = `
+      <div class="scene-head"><h3>${esc(sc.title || '')}</h3>${sc.page ? `<span class="page">${esc(sc.page)}</span>` : ''}</div>
+      ${sc.text.filter(Boolean).map((/** @type {string} */ t) => `<p>${esc(t)}</p>`).join('')}
+      ${sc.quote ? `<blockquote class="quote">${esc(sc.quote)}</blockquote>` : ''}
+      ${sc.deltas.length ? `<div class="deltas">${sc.deltas.map((/** @type {string} */ d) => `<span class="${tone(d)}">${esc(d)}</span>`).join('')}</div>` : ''}
+      ${renderChoices(sc)}`;
+  }
   $('#scene').querySelectorAll('p').forEach((p, i) => { /** @type {HTMLElement} */ (p).style.animationDelay = `${i * 0.12}s`; });
   $('#scene').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const i = Number(/** @type {HTMLElement} */ (b).dataset.i);
