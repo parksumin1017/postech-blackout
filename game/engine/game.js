@@ -896,9 +896,10 @@ export class Game {
     const here = S.place !== 'DM-09' ? all.filter((/** @type {any} */ a) => !a.id.startsWith('any.')).map(toChoice) : [];
     const care = all.filter((/** @type {any} */ a) => a.id.startsWith('any.')).map(toChoice);
     const safeBase = S.place === S.home || (pl?.잠자리 === '대피소' && this.w(`대피소.${S.place}`) === '열림');
-    const canSleep = S.day === 0 ? S.min >= 21 * 60 : (S.min >= 17 * 60 || S.min < 6 * 60 || (exhausted && safeBase));
+    const hasBed = safeBase || !!(S.sleepIn && S.sleepIn.day === S.day && S.sleepIn.place === S.place);
+    const canSleep = hasBed && (S.day === 0 ? S.min >= 21 * 60 : (S.min >= 17 * 60 || S.min < 6 * 60 || exhausted));
     const rest = [];
-    if (!canSleep && S.day >= 1) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지 · 기운 회복', id: '@rest' });
+    if (!canSleep && S.day >= 1 && S.min < 17 * 60 && (pl?.실내 || safeBase)) rest.push({ label: '해 질 때까지 쉰다', enabled: true, hint: '저녁까지 · 기운 회복', id: '@rest' });
     if (safeBase && S.day >= 2 && !exhausted) {
       const enough = this.total('물', '마셔도 됨') >= 4 && this.total('먹을 것', '') >= 2;
       if (enough) rest.push({ label: '사흘 조용히 버틴다', enabled: true, hint: '사건이 생기면 멈춤', id: '@skip3' });
@@ -938,11 +939,12 @@ export class Game {
     if (groups.here.list.length <= 1) acts.push(...groups.here.list);
     else acts.push({ label: '이곳을 둘러본다', enabled: groups.here.list.some(x => x.enabled), hint: `${groups.here.list.length}가지`, id: '@group:here' });
     addGroup('care', '몸과 살림을 챙긴다', groups.care.list, '가지');
-    if (S.place !== S.home && exhausted) {
+    if (S.place !== S.home && (exhausted || S.day === 0 || S.min >= 17 * 60)) {
       const hm = this.travelMinutes(S.place, S.home);
       const hName = this.places.get(S.home)?.이름 || '기숙사';
       acts.push({ label: `${hName}으로 돌아간다`, enabled: hm !== null, hint: hm !== null ? this.roughTime(hm) : '갈 수 없다', id: '@home' });
-    } else {
+    }
+    if (!(S.place !== S.home && exhausted)) {
       acts.push({ label: '다른 곳으로 간다', enabled: !exhausted, hint: exhausted ? '기운이 없어 멀리 못 간다' : '', id: '@move' });
     }
     addGroup('rest', '쉬거나 잔다', groups.rest.list, '가지');
